@@ -33,6 +33,8 @@ class FakeUpdater:
         self.state = {"status": "up_to_date", "session_in_progress": False, "can_check": True}
         self.install_calls = []
         self.installation_busy = []
+        self.restart_calls = []
+        self.on_restart = None
 
     def check_for_updates(self):
         self.events.append("app_check")
@@ -49,6 +51,16 @@ class FakeUpdater:
 
     def set_installation_busy(self, busy):
         self.installation_busy.append(busy)
+
+    def confirm_restart(self, token):
+        self.restart_calls.append(token)
+        if (not self.state.get("restart_ready") or self.state.get("restart_token") != token
+                or self.installation_busy[-1]):
+            return False
+        self.state.update(status="relaunching", restart_ready=False, restart_token="")
+        if self.on_restart:
+            self.on_restart()
+        return True
 
 
 class ControlledMaintenanceTask(QObject):
@@ -118,6 +130,7 @@ class UpdateCoordinationTests(unittest.TestCase):
         for controller in self.controllers:
             controller._timer.stop()
             controller._notice_timer.stop()
+            controller._restart_timer.stop()
             controller._closing = True
             self.release_process_lock(controller)
             controller.counting.close()
@@ -356,6 +369,172 @@ class UpdateCoordinationTests(unittest.TestCase):
         applying.complete({"status": "ready", "message": "installed"})
         self.assertFalse(restarted.updatesBusy)
         self.assertFalse(self.pending_path().exists())
+
+    def restart_ready(self, token="restart-1"):
+        controller = self.checked(app=True, components=False)
+        controller._poll_updates()
+        controller._updater.state.update(status="ready_to_install", restart_ready=True, restart_token=token)
+        controller._poll_updates()
+        return controller
+
+    def test_restart_requires_first_frame_then_three_full_seconds_and_consumes_once(self):
+        controller = self.restart_ready()
+        self.assertEqual(controller.restartCountdown, 3)
+        display_token = controller.restartCountdownToken
+        with patch("leap_desktop.controller.time.monotonic", return_value=100) as clock:
+            controller._poll_updates()
+            self.assertEqual(controller.restartCountdown, 3)
+            self.assertEqual(controller._updater.restart_calls, [])
+            controller.acknowledgeRestartCountdown(display_token)
+            for moment, expected in ((100.999, 3), (101, 2), (102, 1), (102.999, 1)):
+                clock.return_value = moment
+                controller.acknowledgeRestartCountdown(display_token)  # Duplicate frames do not extend the interval.
+                controller._poll_updates()
+                self.assertEqual(controller.restartCountdown, expected)
+                self.assertEqual(controller._updater.restart_calls, [])
+            clock.return_value = 103
+            controller._poll_updates()
+        self.assertEqual(controller._updater.restart_calls, ["restart-1"])
+        self.assertEqual(controller.restartCountdown, 0)
+        self.assertFalse(controller.restartCountdownActive)
+        controller._updater.state.update(restart_ready=True, restart_token="restart-1")
+        controller._poll_updates()
+        self.assertEqual(controller._updater.restart_calls, ["restart-1"])
+        self.assertEqual(controller.restartCountdown, 0)
+
+    def test_restart_withdrawal_new_token_and_new_busy_state_cancel_old_frames(self):
+        controller = self.restart_ready()
+        with patch("leap_desktop.controller.time.monotonic", return_value=10) as clock:
+            first_display = controller.restartCountdownToken
+            controller.acknowledgeRestartCountdown(first_display)
+            with self.installation_barrier(controller, "analysis"):
+                controller._poll_updates()
+                self.assertEqual(controller.restartCountdown, 0)
+            clock.return_value = 20
+            controller._poll_updates()
+            second_display = controller.restartCountdownToken
+            self.assertNotEqual(second_display, first_display)
+            controller.acknowledgeRestartCountdown(first_display)
+            self.assertIsNone(controller._restart_deadline)
+            controller.acknowledgeRestartCountdown(second_display)
+            controller._updater.state.update(restart_ready=False, restart_token="")
+            controller._poll_updates()
+            self.assertEqual(controller.restartCountdown, 0)
+            controller._updater.state.update(restart_ready=True, restart_token="restart-2")
+            controller._poll_updates()
+            controller.acknowledgeRestartCountdown(second_display)
+            self.assertIsNone(controller._restart_deadline)
+            self.assertEqual(controller._updater.restart_calls, [])
+
+    def test_restart_lock_and_failures_prevent_countdown_or_late_confirmation(self):
+        controller = self.checked(app=True, components=False)
+        controller._poll_updates()
+        controller._updater.state.update(status="ready_to_install", restart_ready=True, restart_token="restart-1")
+        with maintenance.component_use_lock(self.paths.home):
+            controller._poll_updates()
+            self.assertEqual(controller.restartCountdown, 0)
+        controller._poll_updates()
+        display_token = controller.restartCountdownToken
+        controller.acknowledgeRestartCountdown(display_token)
+        controller._updater.state.update(status="failed", message="synthetic failure")
+        controller._poll_updates()
+        self.assertEqual(controller.restartCountdown, 0)
+        self.assertIsNone(controller._update_lock)
+        controller.acknowledgeRestartCountdown(display_token)
+        self.assertEqual(controller._updater.restart_calls, [])
+
+    def test_component_only_update_and_download_stages_never_count_down(self):
+        controller = self.checked(app=False)
+        controller._updater.state.update(restart_ready=True, restart_token="irrelevant-native-token")
+        self.tasks[-1].complete({"status": "staged", "plan": self.staged})
+        controller._poll_updates()
+        self.tasks[-1].complete({"status": "ready", "message": "installed"})
+        self.assertEqual(controller.restartCountdown, 0)
+        self.assertEqual(controller._updater.restart_calls, [])
+        controller = self.checked(app=True, components=False)
+        controller._poll_updates()
+        for status in ("downloading", "extracting", "installing"):
+            controller._updater.state.update(status=status)
+            controller._poll_updates()
+            self.assertEqual(controller.restartCountdown, 0)
+
+    def test_quit_cancels_uncommitted_restart_but_authorized_quit_keeps_native_permission(self):
+        controller = self.restart_ready()
+        display_token = controller.restartCountdownToken
+        with patch.object(QApplication, "quit") as quit_app:
+            controller.requestQuit()
+            quit_app.assert_called_once()
+        controller.acknowledgeRestartCountdown(display_token)
+        controller._poll_updates()
+        self.assertEqual(controller._updater.restart_calls, [])
+        self.assertEqual(controller.restartCountdown, 0)
+        self.release_process_lock(controller)
+        controller._updater.state = {"status": "up_to_date", "session_in_progress": False, "can_check": True}
+        controller = self.restart_ready("restart-2")
+        controller._updater.on_restart = controller.requestQuit
+        with patch("leap_desktop.controller.time.monotonic", return_value=20) as clock, \
+                patch.object(QApplication, "quit") as quit_app:
+            controller.acknowledgeRestartCountdown(controller.restartCountdownToken)
+            clock.return_value = 23
+            controller._poll_updates()
+            quit_app.assert_called_once()
+        self.assertEqual(controller._updater.restart_calls, ["restart-2"])
+        self.assertFalse(controller._updater.installation_busy[-1])
+
+    def test_restart_countdown_blocks_navigation_and_delayed_storage_work(self):
+        controller = self.restart_ready()
+        controller._module_states["cell-counting"] = {"installed": True}
+        original = controller.page, controller.activeModuleId
+        controller.setPage("jobs")
+        controller.selectModule("cell-counting")
+        self.assertEqual((controller.page, controller.activeModuleId), original)
+        self.assertTrue(controller.parametersLocked)
+        self.assertFalse(controller.canDeleteJobs)
+        task_count = len(self.tasks)
+        controller.refreshStorageUsage()
+        controller._pending_cleanup_ids.add("unused")
+        controller._try_task_cleanup()
+        self.assertEqual(len(self.tasks), task_count)
+
+    def test_restart_read_errors_and_rejected_confirmation_clear_visible_state(self):
+        controller = self.restart_ready()
+        with patch.object(controller._updater, "status", side_effect=ValueError("synthetic bridge decode error")):
+            controller._poll_updates()
+        self.assertFalse(controller.restartCountdownActive)
+        self.assertIsNone(controller._update_lock)
+        self.assertEqual(controller._updater.restart_calls, [])
+        self.assertIn("synthetic bridge decode error", controller.updateStatusMessage)
+        controller._updater.state = {"status": "up_to_date", "session_in_progress": False, "can_check": True}
+        controller = self.restart_ready("restart-2")
+        with patch("leap_desktop.controller.time.monotonic", return_value=0) as clock, \
+                patch.object(controller._updater, "confirm_restart", return_value=False) as rejected:
+            controller.acknowledgeRestartCountdown(controller.restartCountdownToken)
+            clock.return_value = 3
+            controller._poll_updates()
+            rejected.assert_called_once_with("restart-2")
+        self.assertFalse(controller.restartCountdownActive)
+        self.assertFalse(controller.updatesBusy)
+        self.assertFalse(controller._update_restart_authorized)
+        self.assertTrue(controller._updater.installation_busy[-1])
+        self.assertEqual(controller._update_status, "应用重启请求已失效，请重新检查更新。")
+
+    def test_restart_commit_publishes_authorization_before_changed_and_rechecks_busy(self):
+        controller = self.restart_ready()
+        observed = []
+        def during_commit():
+            if not controller.restartCountdownActive and controller._update_restart_authorized:
+                observed.append(controller._update_restart_authorized)
+                controller._busy = True
+        controller.changed.connect(during_commit)
+        with patch("leap_desktop.controller.time.monotonic", return_value=0) as clock:
+            controller.acknowledgeRestartCountdown(controller.restartCountdownToken)
+            clock.return_value = 3
+            controller._poll_updates()
+        self.assertEqual(observed, [True])
+        self.assertEqual(controller._updater.restart_calls, [])
+        self.assertFalse(controller._update_restart_authorized)
+        self.assertTrue(controller._updater.installation_busy[-1])
+        controller._busy = False
 
     def test_app_install_gate_honors_external_use_lock_and_releases_after_failure(self):
         controller = self.checked(app=True, components=False)

@@ -3,8 +3,9 @@
   "modules": {
     "fluorescence": {
       "repository": "DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis",
-      "commit": "4c31ff04b0f58ea2adcd1b006452d30cc9865b59",
+      "commit": "0eb9dba9da80c03e4bc05d1445a4f718dba9e586",
       "export_files": [
+        "Project Leap 2D V1.0.1/Analysis Package/project_leap_2d/segmentation/candidate_selection.py",
         "artifacts/prototype-c/baseline/completion-from-b.json",
         "artifacts/prototype-c/baseline/engineering-adapter-changes.json",
         "artifacts/prototype-c/baseline/source-sha256.json",
@@ -90,7 +91,9 @@
         "engine/project_leap_2d/workspace/workspace_preflight.py",
         "tests/test_engine_adapter.py",
         "tests/test_fluorescence_production.py",
+        "tests/test_ranking_efficiency.py",
         "tests/test_roi_archive.py",
+        "tests/test_z_efficiency.py",
         "tools/build/licenses/models/InstanSeg-APACHE-2.0.txt",
         "tools/build/licenses/models/InstanSeg-NOTICE.md",
         "tools/build_desktop_preferences.py"
@@ -98,7 +101,7 @@
     },
     "counting": {
       "repository": "DingchengWang/Project-Leap-Cell-Counting",
-      "commit": "57a898e5a3245289e62318e031a5362655a01891",
+      "commit": "3aa73f098152af728c882d31dab1e725298023ba",
       "export_files": [
         "docs/prototype-d/CELL_IDENTITY.md",
         "engine/leap_cell_counting/__init__.py",
@@ -135,6 +138,8 @@
         "tests/test_counting_support_discovery.py",
         "tests/test_counting_volume.py",
         "tests/test_counting_xy_batch.py",
+        "tests/test_recovery_efficiency.py",
+        "tests/test_scan_efficiency.py",
         "tests/test_slice_display_proxy.py",
         "tools/build_counting_stats.py"
       ]

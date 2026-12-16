@@ -2,24 +2,26 @@
 
 [English](README.md) · [项目网站](https://dingchengwang.github.io/Project-Leap/zh/)
 
-Project Leap 是面向 Mac 的模块化星形胶质细胞图像分析平台，用于多通道免疫组化（IHC）荧光图像。软件结合先进的开源模型与原创设计，在复杂背景中勾画精细的感兴趣区域（ROI）。这套独特的细胞框选机制为模块化设计提供了基础，开发者可据此扩展更多分析功能。
+**Project Leap v1.0.1（Build 7）** 是一款用于分析多通道免疫组化（IHC）荧光图像中星形胶质细胞的 Mac 软件。它结合开源分割模型和原创的细胞框选方法，勾画感兴趣区域（ROI）。两个分析模块分别用于测量细胞不同区域的荧光强度，以及在不同 Z 层定位细胞并计数。所有科学计算均在本机完成。
 
-目前的两个模块分别用于星形胶质细胞荧光强度测量和三维图像堆栈中的细胞定位计数。荧光模块整合定制的 Fiji（ImageJ）流程，支持自动或半自动测量。所有科学计算均在本机完成。
+## 安装与更新
 
-## 安装与开始使用
+[下载 Project Leap v1.0.1 Mac 版](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg) · [发布说明](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1) · [使用指南](docs/user-guide.zh.md)
 
-[下载 Project Leap Mac 版](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg)。软件需要 **Apple Silicon Mac 和 macOS 27 或更新版本**。将 DMG 中的 **Project Leap.app** 复制到“应用程序”，再到软件的**功能与维护**中安装所需模块；程序会一并下载依赖组件。
+请使用配备 Apple 芯片、运行 **macOS 27 或更高版本**的 Mac。打开 DMG，将 **Project Leap.app** 拖入“**应用程序**”。如果已安装旧版，请先完成当前分析或审核，退出软件后再替换应用，保留原有软件数据目录。
 
-[使用指南](docs/user-guide.zh.md)说明首次启动、模块安装、历史分析管理和设置。当前版本与[旧版独立脚本包](https://dingchengwang.github.io/Project-Leap/zh/downloads/#legacy)统一列在[下载页面](https://dingchengwang.github.io/Project-Leap/zh/downloads/)，主程序的版本变化见 [GitHub Releases](https://github.com/DingchengWang/Project-Leap/releases)。
+DMG 仅包含主程序。在“**功能与维护**”中选择需要的分析模块，软件会一并下载共享分析环境和模型。安装荧光模块时还会下载 Fiji。进入“**设置 → 软件更新 → 检查更新**”可检查主程序和已安装模块的更新。新版本可能先在 GitHub 发布，随后才在软件内提供。
+
+在“**设置 → 语言与外观**”中可选择 **English**、**Español** 或**中文**。新版的图像操作、会话存储与更新方式见[版本记录](CHANGELOG.md)。此前的[独立荧光分析脚本包](https://dingchengwang.github.io/Project-Leap/zh/downloads/#legacy)仍可单独下载。
 
 ## 选择分析模块
 
 | 模块 | 输入与结果 | 文档 |
 |---|---|---|
 | 星形胶质细胞荧光强度分析 | 需要 DAPI、eGFP 和／或 GFAP，以及 KCNN1、KCNN2、KCNN3、KCNJ10 中的一个目标通道。在选定 Z 区间的二维最大强度投影上，分别测量完整细胞、胞体和突起区域的原始目标通道强度，包含背景信号。支持在 Fiji 中审核 ROI，导出测量表、叠加图和 ROI 文件。GFAP-only 分析仅适用于成熟样本。 | [使用指南](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/blob/main/docs/guide.zh.md) · [源码](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis) |
-| 细胞计数 | 需要 DAPI 和另一个由用户指定的辅助通道。结合不同 Z 层定位细胞，区分在二维视图中重叠的细胞。支持人工审核与编辑，将确认的 Astrocyte 计数导出为 CSV 表和编号叠加图，并保留可编辑会话。 | [使用指南](https://github.com/DingchengWang/Project-Leap-Cell-Counting/blob/main/docs/guide.zh.md) · [源码](https://github.com/DingchengWang/Project-Leap-Cell-Counting) |
+| 细胞计数 | 使用 DAPI 和独立的辅助通道定位细胞核与胞体。可逐层审核细胞、编辑计数，并保存 CSV 表格、编号叠加图和会话记录。 | [使用指南](https://github.com/DingchengWang/Project-Leap-Cell-Counting/blob/main/docs/guide.zh.md) · [源码](https://github.com/DingchengWang/Project-Leap-Cell-Counting) |
 
-软件将任务记录和结果与源 TIFF 图像分开保存。重新分析或再次查看原始 Z 层时仍需源图像，请予以保留。
+**请保留原始 TIFF**，以便重新分析或查看原始 Z 切片。如果需要继续审核计数，还要保留内部会话图像。删除这些图像后，已确认的结果仍会保留，但该任务的所有版本都无法再继续审核。
 
 <!-- leap-media:start readme-workspace -->
 <figure class="media-figure">

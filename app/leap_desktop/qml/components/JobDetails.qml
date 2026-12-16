@@ -25,7 +25,25 @@ Surface {
         spacing: 12
         Text { visible: jobDetails.job.count !== undefined && jobDetails.job.count !== null && jobDetails.job.status === "completed"; text: qsTr("确认计数：%1").arg(jobDetails.job.count || 0); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; height: 32; verticalAlignment: Text.AlignVCenter }
         Text { visible: jobDetails.job.auto_count !== undefined; text: qsTr("自动计数：%1").arg(jobDetails.job.auto_count || 0); color: Theme.textSecondary; font.pixelSize: 12; height: 32; verticalAlignment: Text.AlignVCenter }
-        ActionButton { objectName: "reopenCountingJob"; visible: !!jobDetails.job.analysis_path; text: jobDetails.job.status === "completed" ? qsTr("重新打开计数") : qsTr("继续审核计数"); compact: true; enabled: !jobDetails.controller.maintenanceBusy; onClicked: jobDetails.controller.openCountingJob(jobDetails.job.jobId) }
+        ActionButton { objectName: "reopenCountingJob"; visible: !!jobDetails.job.analysis_path && jobDetails.job.canResumeCounting !== false; text: jobDetails.job.status === "completed" ? qsTr("重新打开计数") : qsTr("继续审核计数"); compact: true; enabled: !jobDetails.controller.maintenanceBusy; onClicked: jobDetails.controller.openCountingJob(jobDetails.job.jobId) }
+        ActionButton {
+            objectName: "releaseCountingReviewImages"
+            visible: !!jobDetails.job.canReleaseReviewStorage
+            text: qsTr("删除内部会话图像")
+            kind: "danger"
+            compact: true
+            enabled: jobDetails.controller.canDeleteJobs && !jobDetails.controller.updatesBusy
+            onClicked: jobDetails.controller.requestCountingReviewStorageRelease(jobDetails.job.jobId)
+        }
+    }
+    Text {
+        objectName: "countingReviewStorageMessage"
+        visible: jobDetails.countingJob && !!jobDetails.job.reviewStorageMessage && jobDetails.job.reviewStorageState !== "available"
+        text: jobDetails.job.reviewStorageMessage || ""
+        color: Theme.textSecondary
+        font.pixelSize: 12
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
     }
     Text { visible: !!jobDetails.job.message; text: jobDetails.job.message || ""; color: Theme.textSecondary; font.pixelSize: 12; lineHeight: 1.35; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     Text { visible: !jobDetails.job.artifacts || jobDetails.job.artifacts.length === 0; text: qsTr("暂无可显示的结果文件。"); color: Theme.textSecondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }

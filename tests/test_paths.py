@@ -59,7 +59,7 @@ class PathTests(unittest.TestCase):
         self.assertFalse(hasattr(app, "engine"))
 
     def test_development_source_prefers_recorded_then_local_packages(self):
-        development = self.catalog(self.dev / "runtime/build-packages")
+        development = self.catalog(self.dev / "artifacts/release-1.0.1/packages")
         self.catalog(self.bundle.parent / "Project Leap Packages")
         recorded = self.catalog(self.root / "已保存安装源")
         app = self.app_paths(False)
@@ -100,7 +100,7 @@ class PathTests(unittest.TestCase):
         self.assertEqual(list(desktop.iterdir()), [])
         self.assertEqual(list(user.iterdir()), [desktop])
 
-    def test_default_d_launch_does_not_adopt_prototype_c_state(self):
+    def test_default_launch_uses_independent_names_and_leaves_prototype_c(self):
         user = self.root / "User"
         support = user / "Library/Application Support"
         old_data = support / "Project Leap Prototype"
@@ -113,8 +113,10 @@ class PathTests(unittest.TestCase):
         settings.write_text("existing settings must not be read or rewritten", encoding="utf-8")
         with mock.patch.object(Path, "home", return_value=user), mock.patch.dict(os.environ, {}, clear=True):
             current = paths.AppPaths()
-        self.assertEqual(current.home, support / "Project Leap Prototype D")
-        self.assertEqual(current.config_home, support / "Project Leap Prototype D Settings")
+        self.assertEqual(current.home, support / "Project Leap Support")
+        self.assertEqual(current.config_home, support / "Project Leap Settings")
+        self.assertFalse((support / "Project Leap Prototype D").exists())
+        self.assertFalse((support / "Project Leap Prototype D Settings").exists())
         self.assertEqual(sentinel.read_text(), "existing Prototype C result")
         self.assertEqual(settings.read_text(), "existing settings must not be read or rewritten")
 

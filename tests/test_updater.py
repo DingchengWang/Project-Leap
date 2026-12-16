@@ -36,6 +36,7 @@ class UpdaterTests(unittest.TestCase):
         updater = SparkleUpdater()
         library = mock.Mock()
         library.leap_sparkle_state_json.return_value = b'{"status":"downloading"}'
+        library.leap_sparkle_install.return_value = 1
         updater._library = library
         result = updater.install_update("42", "https://example.org/appcast.xml", "41", installation_busy=True)
         self.assertEqual(result["status"], "downloading")
@@ -43,6 +44,46 @@ class UpdaterTests(unittest.TestCase):
         library.leap_sparkle_install.assert_called_once_with(b"42", b"https://example.org/appcast.xml", b"41")
         updater.set_installation_busy(False)
         self.assertEqual(library.leap_sparkle_set_installation_busy.call_args.args, (0,))
+        library.leap_sparkle_confirm_restart.assert_not_called()
+
+    def test_rejected_install_request_cannot_be_reported_as_started(self):
+        updater = SparkleUpdater()
+        library = mock.Mock()
+        library.leap_sparkle_state_json.return_value = b'{"status":"available"}'
+        library.leap_sparkle_install.return_value = 0
+        updater._library = library
+        with self.assertRaisesRegex(RuntimeError, "未被接受"):
+            updater.install_update("2", "https://example.org/feed", "1")
+
+    def test_restart_confirmation_requires_valid_token_and_native_acceptance(self):
+        updater = SparkleUpdater()
+        self.assertFalse(updater.confirm_restart("unused"))
+        library = mock.Mock()
+        updater._library = library
+        for token in (None, "", "bad\x00token", 42):
+            self.assertFalse(updater.confirm_restart(token))
+        library.leap_sparkle_confirm_restart.assert_not_called()
+        library.leap_sparkle_confirm_restart.side_effect = [1, 0, -2]
+        self.assertTrue(updater.confirm_restart("one-use-token"))
+        self.assertFalse(updater.confirm_restart("one-use-token"))
+        self.assertFalse(updater.confirm_restart("other-token"))
+        self.assertEqual(library.leap_sparkle_confirm_restart.call_args_list,
+                         [mock.call(b"one-use-token"), mock.call(b"one-use-token"), mock.call(b"other-token")])
+
+    def test_restart_confirmation_from_background_thread_never_reaches_native(self):
+        updater = SparkleUpdater()
+        updater._library = mock.Mock()
+        errors = []
+        def worker():
+            try:
+                updater.confirm_restart("token")
+            except RuntimeError as error:
+                errors.append(str(error))
+        thread = threading.Thread(target=worker)
+        thread.start()
+        thread.join()
+        self.assertEqual(len(errors), 1)
+        updater._library.leap_sparkle_confirm_restart.assert_not_called()
 
     def test_incomplete_or_nul_update_plan_cannot_reach_native_installation(self):
         updater = SparkleUpdater()

@@ -21,13 +21,13 @@ CATALOG_FIELDS = frozenset(("id", "name", "version", "entrypoint", "import_modul
 # Shared display order: fluorescence first, counting second, future modules
 # appended in catalog order. Entries require an existing package and UI entry.
 CATALOG = (
-    {"id": DEFAULT_MODULE_ID, "name": "星形胶质细胞荧光强度分析", "version": "1.1.1",
+    {"id": DEFAULT_MODULE_ID, "name": "星形胶质细胞荧光强度分析", "version": "1.1.2",
      "entrypoint": "project_leap_2d.desktop_adapter",
      "github_url": "https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis",
      "needs_fiji": True,
      "input_page": "fluorescence",
      "import_module": "leap_desktop.import_worker"},
-    {"id": COUNTING_MODULE_ID, "name": "细胞计数", "version": "1.0.0",
+    {"id": COUNTING_MODULE_ID, "name": "细胞计数", "version": "1.0.1",
      "entrypoint": "leap_cell_counting", "import_module": "leap_cell_counting",
      "github_url": "https://github.com/DingchengWang/Project-Leap-Cell-Counting", "needs_fiji": False, "input_page": "counting"},
 )

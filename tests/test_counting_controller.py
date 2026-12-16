@@ -458,6 +458,11 @@ class CountingControllerTests(CountingControllerFixture, unittest.TestCase):
         image_info = dict(session.image_info)
         points = editor.points
         other = {**saved, "id": "another-saved-run", "name": "Another saved image"}
+        # The target must be an owned run before reopening reaches the current
+        # editor's draft barrier. Loading its analysis is never reached here.
+        other_run = self.paths.runs / other["id"]
+        other_run.mkdir()
+        paths.write_json(other_run / "job.json", other)
         self.controller._jobs.append(other)
         draft = analysis.parent / "draft.json"
         original_atomic = counting._atomic_json

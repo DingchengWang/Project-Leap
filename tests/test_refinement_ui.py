@@ -113,7 +113,7 @@ class RefinementUiTests(unittest.TestCase):
         ui = self.show()
         self.assertEqual(self.backend.installedModules, [])
         self.assertFalse([item for item in ui.navigation_elements() if item["identifier"].startswith("module:")])
-        self.assertEqual(self.backend.appVersion, "1.0.0")
+        self.assertEqual(self.backend.appVersion, "1.0.1")
         texts = ui.texts()
         self.assertNotIn("Image analysis workspace", texts)
         self.assertNotIn("Local workspace", texts)

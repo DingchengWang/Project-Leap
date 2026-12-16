@@ -12,7 +12,6 @@ import sys
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE = Path.home() / "Applications/Project Leap 2D Support/Releases/environment-c076335b5cbac2c4"
 
 
 def digest(path: Path) -> str:
@@ -140,7 +139,7 @@ def prepare(source: Path, seed: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--seed", type=Path, default=ROOT / "runtime/seed")
     args = parser.parse_args()
     prepare(args.source.resolve(), args.seed.resolve())

@@ -23,4 +23,4 @@ def application_build():
             if parent.suffix == ".app":
                 with (parent / "Contents/Info.plist").open("rb") as stream:
                     return str(plistlib.load(stream)["CFBundleVersion"])
-    return "1"
+    return "7"

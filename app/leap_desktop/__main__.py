@@ -22,7 +22,7 @@ def main(argv=None):
     from PySide6.QtQuick import QQuickWindow
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from .paths import AppPaths
+    from .storage import ApplicationAlreadyRunning, open_application_paths
     from .controller import Controller
     from .i18n import LocaleManager, TranslationCatalog
     from .native_style import create_native_style
@@ -34,18 +34,20 @@ def main(argv=None):
     font.setPointSize(13)
     app.setFont(font)
     app.setQuitOnLastWindowClosed(True)
+    instance_lock = None
     try:
-        paths = AppPaths(args.data_dir, config_dir=args.config_dir)
+        paths, instance_lock = open_application_paths(args.data_dir, config_dir=args.config_dir, lock_factory=QLockFile)
         locale = LocaleManager(paths.home)
+    except ApplicationAlreadyRunning as exc:
+        catalog = TranslationCatalog()
+        QMessageBox.information(None, catalog.translate("Project Leap 已在运行"), catalog.translate(str(exc)))
+        return 0
     except (OSError, ValueError, RuntimeError) as exc:
+        if instance_lock is not None:
+            instance_lock.unlock()
         QMessageBox.critical(None, "Project Leap", TranslationCatalog().translate(str(exc)))
         return 2
     locale.install_on(app)
-    instance_lock = QLockFile(str(paths.config_home / "application.lock"))
-    instance_lock.setStaleLockTime(0)
-    if not instance_lock.tryLock(0):
-        QMessageBox.information(None, locale.translate("Project Leap 已在运行"), locale.translate("请使用已打开的 Project Leap 窗口。"))
-        return 0
     qml_cache = paths.cache / "qml"
     qml_cache.mkdir(exist_ok=True)
     os.environ["QML_DISK_CACHE_PATH"] = str(qml_cache)
@@ -94,7 +96,10 @@ def main(argv=None):
 
     class QuitGuard(QObject):
         def eventFilter(self, watched, event):
-            if event.type() == QEvent.Type.Quit and (backend.busy or backend.maintenanceBusy or backend.updatesBusy or backend.counting.busy
+            # Both an explicit quit during the countdown and Sparkle's accepted
+            # relaunch pass through the existing draft/thread drain. Sparkle
+            # alone owns replacement and relaunch; restartRequested is unrelated.
+            if event.type() == QEvent.Type.Quit and (backend.busy or backend.maintenanceBusy or backend.updatesBusy or backend.restartCountdownActive or backend.counting.busy
                                                     or backend.counting.available or not backend.counting.drained):
                 backend.requestQuit()
                 return True

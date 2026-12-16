@@ -202,7 +202,7 @@ class LifecycleTests(unittest.TestCase):
         self.assert_sentinels()
 
     def test_only_default_config_owns_shared_bundle_preferences(self):
-        default_config = self.user_home / "Library/Application Support/Project Leap Prototype D Settings"
+        default_config = self.user_home / "Library/Application Support/Project Leap Settings"
         official = AppPaths(self.root / "正式应用自选数据", config_dir=default_config)
         self.assertFalse(official.is_isolated)
         self.assertTrue(self.paths.is_isolated)

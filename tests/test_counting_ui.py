@@ -179,7 +179,7 @@ class CountingUiTests(unittest.TestCase):
         before_x = (local.x() - canvas.property("imageLeft")) / canvas.property("imageScale")
         before_y = (local.y() - canvas.property("imageTop")) / canvas.property("imageScale")
         before_points = editor.points
-        device = QPointingDevice("Prototype D touchpad fixture", 731,
+        device = QPointingDevice("Project Leap touchpad fixture", 731,
             QInputDevice.DeviceType.TouchPad, QPointingDevice.PointerType.Finger,
             QInputDevice.Capability.Position, 2, 0)
         for kind, value in ((Qt.NativeGestureType.BeginNativeGesture, 0),
@@ -697,7 +697,7 @@ class CountingUiTests(unittest.TestCase):
     def assert_four_category_header(self, counts, capture_prefix):
         categories = (("Astrocyte", "Astrocyte"), ("HighLikelihood", "High Likelihood"),
                       ("Unrecognized", "Unrecognized"), ("Neurons", "Neurons"))
-        for language in ("en", "zh"):
+        for language in ("en", "es", "zh"):
             self.backend.setLanguage(language); self.ui.settle()
             for width, height in ((1210, 820), (900, 620)):
                 self.ui.window.setWidth(width); self.ui.window.setHeight(height); self.ui.settle()
@@ -707,7 +707,7 @@ class CountingUiTests(unittest.TestCase):
                 for (key, title), count in zip(categories, counts):
                     item = self.ui.find("countCategory_" + key)
                     self.assertTrue(item.isVisible())
-                    self.assertEqual(item.property("text"), title + ": " + str(count))
+                    self.assertEqual(item.property("text"), self.backend.locale.translate(title + ": %1").replace("%1", str(count)))
                     self.assertGreaterEqual(item.width(), item.property("implicitWidth") - 1)
                     rect = item.mapRectToScene(item.boundingRect())
                     self.assertGreater(rect.top(), total_rect.bottom())

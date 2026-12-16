@@ -607,6 +607,10 @@ class CountingEditor(QObject):
         if path.name == "Cell_Count_Session.json":
             path = _resolve(path.parent, raw["analysis_path"]).resolve()
             raw = json.loads(path.read_text(encoding="utf-8"))
+        # All saved revisions share this run's review images. A pending or
+        # interrupted release must also block direct opens of a session JSON.
+        if os.path.lexists(path.parent / "review-storage.json"):
+            raise ValueError("此计数任务的会话图像已删除或正在清理，无法继续审核。")
         if int(raw.get("schema_version", 0)) not in (1, 2):
             raise ValueError("Unsupported counting analysis schema")
         if int(raw.get("width", 0)) <= 0 or int(raw.get("height", 0)) <= 0:
@@ -1834,4 +1838,9 @@ class CountingEditor(QObject):
     sourceRelocationInProgress = Property(bool, lambda self: self._relocation_process is not None, notify=changed)
     sourceRelocationMessage = Property(str, lambda self: self._locale.translate(self._source_relocation_message)
                                       if self._locale else self._source_relocation_message, notify=changed)
+    @property
+    def raw_message(self):
+        """Canonical text for the host to translate at display time."""
+        return self._message
+
     message = Property(str, lambda self: self._locale.translate(self._message) if self._locale else self._message, notify=changed)

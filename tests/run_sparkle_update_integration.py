@@ -6,6 +6,7 @@ import base64
 import functools
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import plistlib
 import secrets
@@ -44,7 +45,7 @@ def compile_fixture(directory):
         "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-I", ROOT / "native",
         "-F", VENDOR, "-framework", "Cocoa", "-framework", "Sparkle",
         "-Wl,-rpath,@executable_path/../Frameworks", ROOT / "tests/native/SparkleUpdateFixture.m",
-        ROOT / "native/sparkle_bridge.m", "-o", executable)
+        "-o", executable)
     return executable
 
 
@@ -63,6 +64,10 @@ def scenario(directory, name, signer, executable):
     seed = base64.b64encode(secrets.token_bytes(32)).decode()
     report = work / "events.jsonl"
     report.write_text("")
+    fixture_home = work / "home"
+    fixture_home.mkdir()
+    fixture_tmp = work / "tmp"
+    fixture_tmp.mkdir()
     bundle_id = "org.projectleap.fixture." + uuid.uuid4().hex
     # Derive the public key with a disposable public file; the seed stays in memory.
     def sign(path):
@@ -82,7 +87,8 @@ def scenario(directory, name, signer, executable):
                 "CFBundlePackageType": "APPL", "CFBundleVersion": build, "CFBundleShortVersionString": "1.0." + build,
                 "LSMinimumSystemVersion": "27.0", "SUFeedURL": url, "SUPublicEDKey": public,
                 "SUEnableAutomaticChecks": False, "SUAutomaticallyUpdate": False, "SUVerifyUpdateBeforeExtraction": True,
-                "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}, "FixtureReportPath": str(report), "FixtureScenario": name}
+                "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}, "FixtureReportPath": str(report),
+                "FixtureScenario": name, "FixtureHomePath": str(fixture_home)}
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
         run("/usr/bin/codesign", "--force", "--deep", "--sign", "-", app, capture_output=True)
         run("/usr/bin/codesign", "--verify", "--deep", "--strict", app, capture_output=True)
@@ -97,7 +103,11 @@ def scenario(directory, name, signer, executable):
 <item><title>Build 2</title><sparkle:version>2</sparkle:version><sparkle:shortVersionString>1.0.2</sparkle:shortVersionString><sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
 <enclosure url="http://127.0.0.1:{server.server_port}/update.zip" length="{archive.stat().st_size}" type="application/octet-stream" sparkle:edSignature="{signature}"/>
 </item></channel></rss>''')
-    process = subprocess.Popen([str(apps["1"] / "Contents/MacOS/Fixture")], stdout=subprocess.DEVNULL, stderr=(work / "stderr.log").open("wb"))
+    environment = dict(os.environ, CFFIXED_USER_HOME=str(fixture_home), TMPDIR=str(fixture_tmp),
+                       XDG_CACHE_HOME=str(fixture_home / "cache"))
+    with (work / "stderr.log").open("wb") as error_log:
+        process = subprocess.Popen([str(apps["1"] / "Contents/MacOS/Fixture")], env=environment,
+                                   stdout=subprocess.DEVNULL, stderr=error_log)
     deadline = time.monotonic() + 70
     try:
         while time.monotonic() < deadline:
@@ -111,16 +121,29 @@ def scenario(directory, name, signer, executable):
             time.sleep(.1)
         events = [json.loads(line) for line in report.read_text().splitlines()]
         statuses = [item["status"] for item in events if "status" in item]
-        if name == "success":
+        assert all(isinstance(item.get("restart_ready"), bool) and isinstance(item.get("restart_token"), str)
+                   for item in events if "status" in item), events
+        assert not any(item.get("event") in ("assertion_failed", "timeout") for item in events), events
+        if name == "callback_contract":
+            assert any(item.get("event") == "callback_contracts_passed" for item in events), events
+            assert not requests, requests
+        elif name == "success":
             assert any(item.get("event") == "relaunched" and item["build"] == "2" for item in events), events
             assert any(item.get("event") == "idle_released" and item["waited_seconds"] >= 1 for item in events), events
             assert "ready_to_install" in statuses, events
+            assert [item["seconds"] for item in events if item.get("event") == "restart_countdown"] == [3, 2, 1], events
+            confirmations = [item for item in events if item.get("event") == "restart_confirmation"]
+            assert len(confirmations) == 1 and confirmations[0]["waited_seconds"] >= 3, events
+            assert any(item.get("event") == "restart_confirmed_once" for item in events), events
             assert plistlib.loads((apps["1"] / "Contents/Info.plist").read_bytes())["CFBundleVersion"] == "2"
         elif name == "bad_signature":
             assert "failed" in statuses and "ready_to_install" not in statuses, events
             assert plistlib.loads((apps["1"] / "Contents/Info.plist").read_bytes())["CFBundleVersion"] == "1"
         else:
             assert "failed" in statuses and "/update.zip" not in requests, events
+        if name not in ("success", "callback_contract"):
+            assert not any(item.get("restart_ready") or item.get("event") == "restart_confirmation" for item in events), events
+            assert all(not item.get("restart_token") for item in events if item.get("status") == "failed"), events
         return {"scenario": name, "passed": True, "statuses": statuses, "requests": requests,
                 "events": str(report), "installed_build": plistlib.loads((apps["1"] / "Contents/Info.plist").read_bytes())["CFBundleVersion"]}
     finally:
@@ -134,14 +157,14 @@ def scenario(directory, name, signer, executable):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--scenario", action="append", choices=("plan_mismatch", "feed_mismatch", "host_mismatch", "bad_signature", "success"))
+    parser.add_argument("--scenario", action="append", choices=("callback_contract", "plan_mismatch", "feed_mismatch", "host_mismatch", "bad_signature", "success"))
     arguments = parser.parse_args()
     directory = arguments.output or Path(tempfile.mkdtemp(prefix="leap-sparkle-integration-", dir="/private/tmp"))
     directory.mkdir(exist_ok=True)
     signer = prepare_signer(directory)
     executable = compile_fixture(directory)
     results = []
-    for name in arguments.scenario or ("plan_mismatch", "feed_mismatch", "host_mismatch", "bad_signature", "success"):
+    for name in arguments.scenario or ("callback_contract", "plan_mismatch", "feed_mismatch", "host_mismatch", "bad_signature", "success"):
         result = scenario(directory, name, signer, executable)
         results.append(result)
         print(json.dumps(result, ensure_ascii=False), flush=True)

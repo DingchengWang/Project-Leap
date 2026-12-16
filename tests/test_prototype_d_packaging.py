@@ -363,10 +363,34 @@ __attribute__((visibility("default"))) int leap_counting_stats_u16(void) { retur
                                            "baseline_sha256": verifier.SCIENCE_BASELINE_SHA256,
                                            "changes": {}, "evidence": ["explicit empty fixture"]}))
         for patch in (mock.patch.object(build, "PRUNING_MANIFEST", pruning_path),
+                      mock.patch.object(verifier, "PERFORMANCE_REVIEW", {}),
+                      mock.patch.object(verifier, "MODULE_VERSION_REVIEW", {}),
+                      mock.patch.object(verifier, "PRE_OPTIMIZATION_ENGINE_SHA256", self.engine_hash(sources)),
                       mock.patch.object(verifier, "PRODUCTION_ENGINEERING_REVIEW_SHA256", packages.digest(pruning_path))):
             patch.start()
             self.patches.append(patch)
         return sources, originals, approval
+
+    @staticmethod
+    def engine_hash(sources):
+        return hashlib.sha256(json.dumps(sources, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def test_performance_review_rejects_partial_mixed_and_extra_changes(self):
+        sources, _, _ = self.science_review_fixture()
+        fluor = "engine/project_leap_2d/analysis_workflow.py"
+        count = "engine/leap_cell_counting/run.py"
+        approved = {fluor: (sources[fluor], "a"*64), count: (sources[count], "b"*64)}
+        optimized = {**sources, fluor: "a"*64, count: "b"*64}
+        with mock.patch.object(build, "SCIENCE_BASELINE_ROOT", self.root / "baseline"), \
+                mock.patch.object(verifier, "PERFORMANCE_REVIEW", approved):
+            self.assertEqual(len(build.scientific_baseline(optimized)), 95)
+            for invalid in (sources, {**optimized, count: sources[count]}, {**optimized, fluor: "f"*64},
+                            {**optimized, "engine/leap_cell_counting/new.py": "unexpected"},
+                            {k: v for k, v in optimized.items() if k != count}):
+                with self.assertRaises(RuntimeError):
+                    build.scientific_baseline(invalid)
+            with mock.patch.dict(approved, {fluor: ("0"*64, "a"*64)}), self.assertRaises(RuntimeError):
+                build.scientific_baseline(optimized)
 
     def test_science_baseline_accepts_only_reviewed_two_file_replacements(self):
         sources, original, approval = self.science_review_fixture()
@@ -394,7 +418,8 @@ __attribute__((visibility("default"))) int leap_counting_stats_u16(void) { retur
         with mock.patch.object(build, "SCIENCE_BASELINE_ROOT", self.root / "baseline"):
             with self.assertRaises(RuntimeError):
                 build.scientific_baseline(sources)
-            with mock.patch.object(verifier, "PRODUCTION_ENGINEERING_REVIEW_SHA256", packages.digest(pruning_path)):
+            with mock.patch.object(verifier, "PRODUCTION_ENGINEERING_REVIEW_SHA256", packages.digest(pruning_path)), \
+                    mock.patch.object(verifier, "PRE_OPTIMIZATION_ENGINE_SHA256", self.engine_hash(sources)):
                 self.assertEqual(len(build.scientific_baseline(sources)), 95)
             pruning["changes"][path]["before_sha256"] = "0" * 64
             pruning_path.write_text(json.dumps(pruning))

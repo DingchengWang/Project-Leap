@@ -1,6 +1,6 @@
 # Project Leap 构建说明
 
-公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前公开版本为 **v1.0.0**，镜像文件名为 `Project-Leap-1.0.0-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
+公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前主程序构建目标为 **v1.0.1（Build 7）**，镜像文件名为 `Project-Leap-1.0.1-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
 
 已发布的 DMG、组件归档和签名文件保持原样。每次新构建使用独立输出目录，发布文件名称及下载地址由 [`release-settings.json`](release-settings.json) 确定。
 
@@ -15,6 +15,8 @@ python3 tools/assemble_sources.py \
   --output ../../build/source-candidate
 cd ../../build/source-candidate
 ```
+
+本版锁定荧光模块 [v1.1.2](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/tree/0eb9dba9da80c03e4bc05d1445a4f718dba9e586) 和细胞计数模块 [v1.0.1](https://github.com/DingchengWang/Project-Leap-Cell-Counting/tree/3aa73f098152af728c882d31dab1e725298023ba)。装配后核对 `.source-assembly.json` 中三个仓库的提交。荧光候选排序测试还使用旧脚本包中的一份固定源码作为对照。该文件只供测试读取，不会打入主程序或分析模块。
 
 后续命令均在该装配目录执行。运行环境、原生依赖、组件包和应用在这里准备；三个源码仓库及保留的交付文件作为只读输入。构建需要 Apple Command Line Tools 中的 clang、swiftc、codesign、iconutil、hdiutil 和 ditto，并需要足够的暂存空间。
 
@@ -42,17 +44,16 @@ runtime/ui-env/bin/python native/embed_sparkle.py --verify-vendor
 
 先使发布配置中的版本、归档名和下载 URL 对应本次发行。构建器会核对 `tools/build/release-settings.json` 与客户端的 `app/leap_desktop/release-config.json`，并将主程序更新源及公钥写入应用。
 
-当前主程序更新通道已有公开版本。下面从配置读取版本，从**最新已发布构建的报告**读取构建号并递增，再写入新的输出目录。`application.first_public_build` 只表示首次公开构建号；后续构建不能沿用这个默认值。公开构建号在应用版本变化后继续递增，且必须高于已发布 appcast 中的最大值。
+以下命令构建 **v1.0.1（Build 7）**。构建号写入应用的 `CFBundleVersion`，显示版本写入 `CFBundleShortVersionString`。后续公开构建号必须高于已验签的线上 appcast 中的最大值，即使显示版本变化也不重置。`application.first_public_build` 只标识首次公开构建。
 
-把 `LEAP_PREVIOUS_REPORT` 换成保存的最新发布报告，`LEAP_PACKAGES` 换成已验证的组件包目录，`LEAP_OUTPUT` 换成新的输出目录：
+将 `LEAP_PACKAGES` 指向独立的组件包工作副本，将 `LEAP_OUTPUT` 指向新的输出目录。不要把历史发行目录用作工作副本。
 
 ```sh
 LEAP_SETTINGS=tools/build/release-settings.json
-LEAP_PREVIOUS_REPORT=../published-previous/build-report.json
-LEAP_PACKAGES=../release-1.0.0/packages
-LEAP_OUTPUT=../release-candidate
+LEAP_PACKAGES=../release-1.0.1/build-7-public/packages
+LEAP_OUTPUT=../release-1.0.1/build-7-public
 LEAP_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["application"]["version"])' "$LEAP_SETTINGS")"
-LEAP_BUILD_NUMBER="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["build_number"])+1)' "$LEAP_PREVIOUS_REPORT")"
+LEAP_BUILD_NUMBER=7
 
 runtime/ui-env/bin/python tools/build_app.py \
   --version "$LEAP_VERSION" \
@@ -67,7 +68,7 @@ runtime/ui-env/bin/python tools/verify_app_bundle.py \
   --output "$LEAP_OUTPUT/bundle-verification.json"
 ```
 
-组件包的源码、构建器、签名身份、目录约定、科学 seed 排除清单及归档哈希全部匹配时，构建器直接复用归档，并在主应用报告中记录原始包构建记录和生产策略的哈希。仅 UI 允许列表变化不会重建科学组件。
+组件包的源码、构建器、签名身份、目录约定、科学 seed 排除清单及归档哈希全部匹配时，构建器直接复用归档，并在主应用报告中记录原始包构建记录和生产策略的哈希。只有 UI 允许列表变化时，构建器会复用科学组件。公开主程序 DMG 不包含这些归档。发布更新目录时还需核对各归档与已发布文件的 SHA-256，详见[发布指南](../../docs/releasing.md)。
 
 模块源码或兼容信息变化时，先将 `LEAP_PACKAGES` 设为新的组件输出目录；构建器按目标描述符和逐文件清单计算内容哈希，核对未变化组件的归档 SHA-256 后复用，只重新压缩实际变化的组件。仅需准备组件包时运行：
 
@@ -125,7 +126,7 @@ runtime/ui-env/bin/python tools/verify_app_bundle.py \
 
 源码与构建输入的审核记录保存在 `artifacts/project-leap-final-refinement/baseline`、`artifacts/prototype-d/baseline` 和 `artifacts/release-1.0.0/engineering-pruning.json`。荧光科学完整性由 `artifacts/prototype-c/baseline/source-sha256.json` 的原始 95 文件基线及两处适配清单约束，验证器核对审核后的精确哈希。
 
-应用保留 bundle ID `org.projectleap.prototype.d`、默认数据目录 `Project Leap Prototype D` 和设置目录 `Project Leap Prototype D Settings`，以继续读取这些目录中的任务。应用不会自动迁移或合并其他安装的数据。应用、交付文件夹和磁盘卷名统一使用 Project Leap。原生界面保留 SwiftUI 容器布局，玻璃选择组使用 AppKit；运行时只依赖系统 Swift。
+v1.0.1 沿用原 bundle ID，默认数据目录为 `Project Leap Support`，独立设置目录为 `Project Leap Settings`。升级时核对旧目录归属及互相绑定关系，迁移经过验证的默认目录并保留用户自定义位置。应用、交付文件夹和磁盘卷名统一使用 Project Leap。原生界面保留 SwiftUI 容器布局，玻璃选择组使用 AppKit；运行时只依赖系统 Swift。
 
 ### 计数原生统计库
 
@@ -141,7 +142,7 @@ runtime/ui-env/bin/python tools/build_counting_stats.py --output ../native-count
 
 ## 5. 可选：完整离线交付
 
-需要离线安装时，在新的输出目录构建，并将主程序构建命令的 `--main-only-dmg` 改为 `--dmg`。该选项生成 `Project Leap V1.0.0.dmg`，内容为：
+需要离线安装时，在新的输出目录构建，并将主程序构建命令的 `--main-only-dmg` 改为 `--dmg`。该选项生成 `Project Leap V1.0.1.dmg`，内容为：
 
 ```text
 Project Leap/

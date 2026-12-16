@@ -102,7 +102,7 @@ def _verified_plan(plan, configuration):
 
 
 def _staging_path(app_home, plan):
-    from .paths import ensure_app_home
+    from .paths import DEFAULT_DATA_NAME, LEGACY_DATA_NAME, ensure_app_home
     home = ensure_app_home(app_home)
     parent = home / "updates" / "staged"
     for path in (home / "updates", parent, parent / plan["id"]):
@@ -110,7 +110,17 @@ def _staging_path(app_home, plan):
             raise ValueError("组件更新暂存目录不得为符号链接。")
     destination = parent / plan["id"]
     if plan.get("staging_dir") and Path(plan["staging_dir"]).absolute() != destination.absolute():
-        raise ValueError("组件更新暂存位置与计划不一致。")
+        # A host update can rename the default data root after staging. Match
+        # the recorded old path exactly, but never access or remove it.
+        from .storage import _read_owned_json
+        support = (Path.home() / "Library/Application Support").resolve()
+        legacy = support / LEGACY_DATA_NAME
+        previous = _read_owned_json(home / "application.json").get("previous_data_dirs")
+        if (home != support / DEFAULT_DATA_NAME
+                or not isinstance(previous, list) or not all(isinstance(p, str) for p in previous)
+                or str(legacy) not in previous
+                or plan["staging_dir"] != str(legacy / destination.relative_to(home))):
+            raise ValueError("组件更新暂存位置与计划不一致。")
     return destination
 
 

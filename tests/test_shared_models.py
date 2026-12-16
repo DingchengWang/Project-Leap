@@ -121,7 +121,7 @@ class SharedModelTests(unittest.TestCase):
     def test_catalog_counting_is_independent_of_fiji(self):
         module = modules.get_module(m.COUNTING_MODULE_ID)
         self.assertEqual((module["version"], module["entrypoint"], module["import_module"], module["input_page"]),
-                         ("1.0.0", "leap_cell_counting", "leap_cell_counting", "counting"))
+                         ("1.0.1", "leap_cell_counting", "leap_cell_counting", "counting"))
         self.assertFalse(module["needs_fiji"])
         installed = self.install(m.COUNTING_MODULE_ID)
         self.assertNotIn("fiji_launcher", installed["runtime_descriptor"])

@@ -6,6 +6,7 @@ import "../components" as UI
 
 ColumnLayout {
     id: page
+    objectName: "countingInputPage"
     required property var workspace
     readonly property var editor: backend.counting
     readonly property bool reviewing: editor.available
@@ -13,6 +14,8 @@ ColumnLayout {
     readonly property var supportMarkers: ["eGFP", "Biocytin", "ALDH1L1", qsTr("自定义")]
     readonly property bool customSupportMarker: backend.countSupportMarker.length > 0 && supportMarkers.slice(0, 3).indexOf(backend.countSupportMarker) < 0
     property bool customMarkerSelected: false
+    property string colorSelectionToken: ""
+    property int colorSelectionIndex: -1
     readonly property var sourceChoices: {
         var list = [qsTr("未包含")]
         for (var i = 0; i < (backend.imageInfo.channel_count || 0); ++i) list.push("C" + (i + 1))
@@ -35,8 +38,48 @@ ColumnLayout {
         var role = backend.channelRoles[index]
         return ({DAPI:"#0000FF", eGFP:"#00FF00", GFAP: backend.channelRoles.indexOf("eGFP") >= 0 ? "#FFFF00" : "#00FF00", Biocytin:"#FFFFFF", ALDH1L1:"#00FF00", SR101:"#FF0000", Target:"#FF0000", KCNN1:"#FF0000", KCNN2:"#FF0000", KCNN3:"#FF0000", KCNJ10:"#FF0000"})[role] || "#00FFFF"
     }
+    function chooseChannelColor(index) {
+        if (channelColorDialog.visible) channelColorDialog.reject()
+        var token = backend.beginCountChannelColor(index)
+        if (!token) return
+        colorSelectionIndex = index
+        colorSelectionToken = token
+        channelColorDialog.selectedColor = colorFor(index)
+        channelColorDialog.open()
+    }
+    Component.onDestruction: {
+        if (colorSelectionToken) backend.cancelCountChannelColor(colorSelectionToken)
+    }
     spacing: 18
     Layout.fillWidth: true
+
+    ColorDialog {
+        id: channelColorDialog
+        objectName: "countChannelColorDialog"
+        title: qsTr("选择通道 %1 的显示颜色").arg(page.colorSelectionIndex + 1)
+        // Use the platform color panel; alpha is intentionally not offered.
+        onAccepted: {
+            var token = page.colorSelectionToken
+            page.colorSelectionToken = ""
+            page.colorSelectionIndex = -1
+            backend.applyCountChannelColor(token, selectedColor.toString())
+        }
+        onRejected: {
+            if (page.colorSelectionToken) backend.cancelCountChannelColor(page.colorSelectionToken)
+            page.colorSelectionToken = ""
+            page.colorSelectionIndex = -1
+        }
+    }
+    Connections {
+        target: backend
+        function onChanged() {
+            if (page.colorSelectionToken && !backend.isCountChannelColorCurrent(page.colorSelectionToken)) {
+                channelColorDialog.reject()
+                page.colorSelectionToken = ""
+                page.colorSelectionIndex = -1
+            }
+        }
+    }
 
     FileDialog {
         id: sourceRelocationDialog
@@ -74,22 +117,22 @@ ColumnLayout {
             Row {
                 spacing: 4
                 Rectangle { width: 8; height: 8; radius: 4; color: "transparent"; border.color: "#56C987"; border.width: 2; anchors.verticalCenter: parent.verticalCenter }
-                Text { objectName: "countCategory_Astrocyte"; text: "Astrocyte: " + page.editor.total; color: UI.Theme.textSecondary; font.pixelSize: 12 }
+                Text { objectName: "countCategory_Astrocyte"; text: qsTr("Astrocyte: %1").arg(page.editor.total); color: UI.Theme.textSecondary; font.pixelSize: 12 }
             }
             Row {
                 spacing: 4
                 Item { width: 8; height: 10; anchors.verticalCenter: parent.verticalCenter; Rectangle { x: 1; y: 2; width: 6; height: 6; rotation: 45; color: "#E4A43A" } }
-                Text { objectName: "countCategory_HighLikelihood"; text: "High Likelihood: " + page.editor.likelyUnrecognizedCount; color: UI.Theme.textSecondary; font.pixelSize: 12 }
+                Text { objectName: "countCategory_HighLikelihood"; text: qsTr("High Likelihood: %1").arg(page.editor.likelyUnrecognizedCount); color: UI.Theme.textSecondary; font.pixelSize: 12 }
             }
             Row {
                 spacing: 4
                 Item { width: 8; height: 10; anchors.verticalCenter: parent.verticalCenter; Rectangle { x: 2; y: 3; width: 4; height: 4; radius: 2; color: "#F3D76A" } }
-                Text { objectName: "countCategory_Unrecognized"; text: "Unrecognized: " + page.editor.ordinaryUnrecognizedCount; color: UI.Theme.textSecondary; font.pixelSize: 12 }
+                Text { objectName: "countCategory_Unrecognized"; text: qsTr("Unrecognized: %1").arg(page.editor.ordinaryUnrecognizedCount); color: UI.Theme.textSecondary; font.pixelSize: 12 }
             }
             Row {
                 spacing: 4
                 Rectangle { width: 6; height: 6; color: "#B18AE3"; anchors.verticalCenter: parent.verticalCenter }
-                Text { objectName: "countCategory_Neurons"; text: "Neurons: " + page.editor.neuronCount; color: UI.Theme.textSecondary; font.pixelSize: 12 }
+                Text { objectName: "countCategory_Neurons"; text: qsTr("Neurons: %1").arg(page.editor.neuronCount); color: UI.Theme.textSecondary; font.pixelSize: 12 }
             }
         }
         Flow {
@@ -318,7 +361,7 @@ ColumnLayout {
                     Text { text: qsTr("分析通道"); color: UI.Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     UI.ChoiceBox { objectName: "countMappingMode"; model: [qsTr("自动识别"), qsTr("手动指定")]; currentIndex: backend.countMappingMode === "manual" ? 1 : 0; enabled: workspace.metadataReady && workspace.editable; Layout.preferredWidth: 180; Accessible.name: qsTr("通道识别方式"); onActivated: backend.setCountMappingMode(currentIndex === 0 ? "auto" : "manual") }
                 }
-                Text { text: qsTr("DAPI 用于检测细胞核，辅助通道独立检测胞体；匹配为同一细胞的结果只计数一次。"); color: UI.Theme.textSecondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { objectName: "countAnalysisChannelsExplanation"; text: qsTr("DAPI 用于检测细胞核，辅助通道独立检测胞体。"); color: UI.Theme.textSecondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 Text { text: qsTr("DAPI 计数通道"); color: UI.Theme.text; font.pixelSize: 12; font.weight: Font.Medium }
                 UI.ChoiceBox { objectName: "countDapiChoice"; Layout.fillWidth: true; model: page.sourceChoices; currentIndex: backend.countDapiChannel + 1; enabled: workspace.metadataReady && workspace.editable; Accessible.name: qsTr("DAPI 计数通道"); onActivated: backend.setCountDapiChannel(currentIndex - 1) }
                 Text { visible: workspace.metadataReady && backend.countDapiChannel < 0; text: qsTr("未识别到可靠的 DAPI 标记，请手动指定源通道。"); color: UI.Theme.warning; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
@@ -368,17 +411,50 @@ ColumnLayout {
                                     anchors.margins: 9
                                     spacing: 9
                                     CheckBox { objectName: "countDisplayChannel_" + channelRow.index; text: page.sourceChoices[channelRow.index + 1]; checked: backend.countDisplayChannels.indexOf(channelRow.index) >= 0; enabled: workspace.editable; Layout.fillWidth: true; Layout.minimumWidth: 60; Accessible.name: qsTr("预选显示通道 %1").arg(channelRow.index + 1); onToggled: backend.setCountDisplayChannel(channelRow.index, checked) }
-                                    Rectangle { width: 9; height: 9; radius: 4.5; color: page.colorFor(channelRow.index); border.color: UI.Theme.borderStrong }
-                                    TextField {
+                                    UI.ActionButton {
+                                        id: colorButton
                                         objectName: "countColor_" + channelRow.index
-                                        Layout.preferredWidth: 105
-                                        text: (backend.imageInfo.channel_colors || [])[channelRow.index] || ""
-                                        placeholderText: qsTr("默认颜色")
-                                        validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}|^$/ }
-                                        selectByMouse: true
+                                        Layout.preferredWidth: 132
+                                        compact: true
+                                        text: page.colorFor(channelRow.index).toUpperCase()
                                         enabled: workspace.editable
-                                        Accessible.name: qsTr("通道 %1 的显示颜色").arg(channelRow.index + 1)
-                                        onEditingFinished: if (acceptableInput) backend.setCountChannelColor(channelRow.index, text)
+                                        contentItem: RowLayout {
+                                            spacing: 7
+                                            Rectangle {
+                                                objectName: "countColorSwatch_" + channelRow.index
+                                                Layout.preferredWidth: 18
+                                                Layout.preferredHeight: 18
+                                                radius: 4
+                                                color: page.colorFor(channelRow.index)
+                                                border.color: UI.Theme.borderStrong
+                                                opacity: colorButton.enabled ? 1 : 0.5
+                                            }
+                                            Text {
+                                                text: colorButton.text
+                                                color: colorButton.foreground
+                                                font: colorButton.font
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                            }
+                                        }
+                                        Accessible.name: qsTr("通道 %1 的显示颜色").arg(channelRow.index + 1) + ": " + text
+                                        Accessible.description: qsTr("在系统色盘中选择颜色，或在颜色滑块中输入十六进制色码。")
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 500
+                                        ToolTip.text: Accessible.description
+                                        onClicked: page.chooseChannelColor(channelRow.index)
+                                    }
+                                    UI.ActionButton {
+                                        objectName: "countResetColor_" + channelRow.index
+                                        text: qsTr("恢复默认")
+                                        compact: true
+                                        kind: "subtle"
+                                        enabled: workspace.editable && !!(backend.imageInfo.channel_colors || [])[channelRow.index]
+                                        Accessible.name: qsTr("恢复通道 %1 的默认颜色").arg(channelRow.index + 1)
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 500
+                                        ToolTip.text: Accessible.name
+                                        onClicked: backend.setCountChannelColor(channelRow.index, "")
                                     }
                                 }
                             }

@@ -2,7 +2,7 @@
 
 发布从已验证的主程序 DMG、组件归档和对应构建报告开始。发布工具为这些文件生成更新索引与签名；随后将归档上传到 GitHub Releases，把更新文件部署到网站，并核验实际下载。
 
-当前公开版本为 **v1.0.0**，主程序和组件更新通道均已发布。后续发行须保留已发布的 DMG、组件归档与签名文件，并将上一版更新文件作为生成器的输入。
+本版主程序为 **Project Leap v1.0.1（Build 7）**，对应荧光模块 **v1.1.2** 和细胞计数模块 **v1.0.1**。GitHub Release 提供主程序 DMG，两个分析模块分别在各自仓库发布。软件内安装和更新使用独立的签名目录，GitHub Release 发布后不会自动更新这些目录。
 
 ## 1. 核对发行配置与输入
 
@@ -13,7 +13,7 @@
 | 主程序更新列表 | `https://dingchengwang.github.io/Project-Leap/updates/appcast.xml` |
 | 更新列表的发布器签名 | `https://dingchengwang.github.io/Project-Leap/updates/appcast.xml.sig` |
 | 组件目录 | `https://dingchengwang.github.io/Project-Leap/updates/components.json` |
-| 当前主程序 DMG | `https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg` |
+| 当前主程序 DMG | `https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg` |
 
 主程序使用 Sparkle 更新，分析模块及其依赖使用签名组件目录。客户端的 [`app/leap_desktop/release-config.json`](../app/leap_desktop/release-config.json) 必须与发布设置中的组件目录地址、公钥一致。构建器将 `application.feed_url` 和 `application.public_key` 写入应用的 `SUFeedURL` 与 `SUPublicEDKey`；配置修改后需要重新构建，已有 DMG 的内容保持不变。
 
@@ -24,6 +24,8 @@
 - 最终主程序专用 DMG 及其 `build-report.json`。报告的 `main_only_dmg` 必须记录该镜像的路径、长度和 SHA-256。
 - `packages/catalog.json` 及其中列出的五份组件归档。模块描述符和目录记录的宿主 API、最低构建要求及平台须与本次发行匹配。
 - 对应的独立验证记录。验证命令的 `--expected-build` 使用报告中的 `build_number`，具体命令见构建说明。
+
+本版继续使用主仓 v1.0.0 下的科学运行环境、Cellpose 模型和 Fiji。准备 `LEAP_PACKAGES` 时使用原始发布归档，并让 `catalog.json` 中的字节数和 SHA-256 与实际文件一致。即使内部清单相同，重新压缩也可能改变归档哈希。请保留已有版本的文件、下载地址和签名记录。
 
 测试归档不能作为生产输入。归档进入签名流程后保持字节不变，复制为配置中的发行文件名时也应保留内容。
 
@@ -55,8 +57,8 @@ published-previous/
 
 ```sh
 LEAP_SETTINGS=tools/build/release-settings.json
-LEAP_RELEASE=../release-candidate
-LEAP_PACKAGES=../release-1.0.0/packages
+LEAP_RELEASE=../release-1.0.1/build-7-public
+LEAP_PACKAGES=../verified-public-packages
 LEAP_PREVIOUS=../published-previous
 LEAP_PUBLISH="$LEAP_RELEASE/publish-candidate"
 LEAP_SPARKLE_BIN=/absolute/path/to/Sparkle-2.10.0/bin
@@ -102,7 +104,7 @@ python3 tools/generate_appcast.py \
 ## 4. 上传、部署与核验
 
 1. 将新 DMG 和本次需要发布的组件归档上传到配置指定的仓库、tag 和资产文件名。从每个正式 URL 下载，核对长度和 SHA-256 与本地签名输入一致；已发布且未变化的组件继续使用原地址。
-2. 将候选目录中的三个更新文件部署到网站 `updates/`，保持 `appcast.xml` 与 `appcast.xml.sig` 成对保存。重新获取线上文件，核对与候选文件字节一致。
+2. GitHub Pages 仅通过手动触发的 `workflow_dispatch` 部署已提交的 `docs/site`。将候选目录中的三个更新文件部署到网站 `updates/`，保持 `appcast.xml` 与 `appcast.xml.sig` 成对保存。重新获取线上文件，核对与候选文件字节一致。
 3. 使用独立应用数据目录和设置目录，检查在线模块安装、同版本修复和更新检查。发布新的应用构建时，还要检查 Sparkle 下载、签名验证和重启更新。
 4. 正式下载通过核验后，更新网站和用户指南中的版本及下载入口。
 

@@ -23,6 +23,7 @@ class Backend(QObject):
 
     def __init__(self):
         super().__init__()
+        self.restartCountdownActive = False
         self.locale = SimpleNamespace(translate=lambda value: value)
         self.installedModules = [{"id": "fluorescence", "name": "星形胶质细胞荧光强度分析", "hasError": False}]
         self.page = "analysis"
@@ -32,7 +33,7 @@ class Backend(QObject):
         self.stage = "计算 ROI"
         self.maintenanceMessage = "安装进度"
         self.progress = -1.0
-        self.appVersion = "1.0.0"
+        self.appVersion = "1.0.1"
         self.running_task_override = None
         self.ageProfile = "auto"
         self.channelRoles = []
@@ -169,12 +170,30 @@ class NativeStyleTests(unittest.TestCase):
 
 
 
+    def test_spanish_age_and_navigation_preserve_action_ids(self):
+        from leap_desktop.i18n import TranslationCatalog
+
+        backend = Backend()
+        backend.locale = TranslationCatalog(language="es")
+        backend.activeModuleId = "project-leap-2d"
+        backend.ageProfile = "mature"
+        backend.imageInfo = {"path": "example.tif"}
+        backend.channelRoles = ["DAPI", "GFAP"]
+        age = age_state(backend)
+        self.assertEqual(age["selected"], "mature")
+        self.assertEqual(age["labels"], ["Automático", "Maduro", "Neonatal"])
+        self.assertEqual(age["enabled"], [True, True, False])
+        state = navigation_state(backend)
+        self.assertEqual(state["navigation"], ["Área de análisis", "Tareas y resultados",
+                                              "Gestión de módulos", "Configuración"])
+        self.assertEqual(state["activeModuleId"], "project-leap-2d")
+
     def test_payload_contains_localized_navigation_and_module_status(self):
         from leap_desktop.i18n import TranslationCatalog
 
         backend = Backend()
         catalog = TranslationCatalog()
-        for translate in (lambda text: text, catalog.translate):
+        for translate in (lambda text: text, catalog.translate, TranslationCatalog(language="es").translate):
             backend.locale = SimpleNamespace(translate=translate)
             backend.installedModules = [
                 {"id": "second", "name": "Second module", "hasError": True, "message": "Missing runtime"},

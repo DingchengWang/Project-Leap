@@ -8,10 +8,73 @@
     "设置": "Settings",
     "界面语言": "Interface language",
     "语言设置文件不能是符号链接。": "Language settings must not be a symbolic link.",
-    "界面语言仅支持英文（en）和中文（zh）。": "Supported interface languages are English (en) and Chinese (zh).",
     "分析遇到技术错误，详细原因见诊断记录。": "Analysis encountered a technical error. See the diagnostic log for details.",
     "另一个分析任务仍在运行，请等待它结束后重试。": "Another analysis job is still running. Wait for it to finish before trying again.",
     "%1 · %2 · 显示预览": "%1 · %2 · Display preview",
+    "已保存的计数文件为空，无法安全删除会话图像。": "A saved count file is empty. Session images cannot be safely deleted.",
+    "通道 %1 的显示颜色": "Display color for channel %1",
+    "当前显示预览：%1 • %2": "Current Display Preview: %1 • %2",
+    "DAPI 用于检测细胞核，辅助通道独立检测胞体。": "DAPI detects nuclei. The support channel separately detects cell bodies.",
+    "选择通道 %1 的显示颜色": "Choose display color for channel %1",
+    "恢复默认": "Reset",
+    "恢复通道 %1 的默认颜色": "Restore the default color for channel %1",
+    "在系统色盘中选择颜色，或在颜色滑块中输入十六进制色码。": "Choose a color in the system color panel, or enter a hexadecimal code in Color Sliders.",
+    "请等待当前任务或更新结束，再删除内部会话图像。": "Wait for the current job or update to finish before deleting session images.",
+    "只能删除已确认计数任务的内部会话图像。": "You can only delete session images for confirmed counts.",
+    "正在检查内部会话图像…": "Checking session images…",
+    "正在删除内部会话图像…": "Deleting session images…",
+    "删除内部会话图像": "Delete session images",
+    "此计数任务的会话图像已删除或正在清理，无法继续审核。": "Review cannot resume because the session images have been deleted or are being removed.",
+    "内部会话图像已删除，无法继续审核或重新打开计数。已保存结果和原始图像保留。": "Session images have been deleted. This count can no longer be reopened for review. Saved results and original images are preserved.",
+    "内部会话图像清理未完成，无法继续审核；可重试清理。已保存结果和原始图像保留。": "Session image deletion is incomplete. Review is unavailable, but you can retry deletion. Saved results and original images are preserved.",
+    "删除会话图像？": "Delete session images?",
+    "将永久删除此任务的审核图像和三维分割标签。删除后，所有已保存版本都将无法重新打开或继续审核，也无法再查看原有分割掩膜。": "This permanently deletes the review images and 3D segmentation labels. You won’t be able to reopen or resume any revision of this count or inspect its original segmentation masks.",
+    "原始 TIFF、已确认计数、CSV、叠加图和会话记录均会保留。": "Your original TIFF, confirmed counts, CSV files, overlays, and session records will be preserved.",
+    "预计减少占用 %1": "Estimated storage reduction: %1",
+    "永久删除": "Delete permanently",
+    "默认存储升级需要源目录和目标目录位于同一文件系统。": "Updating the default storage location requires the source and destination folders to be on the same filesystem.",
+    "当前系统不支持排他式存储目录迁移。": "This system does not support moving storage folders with overwrite protection.",
+    "存储迁移目录发生冲突或已被替换；请保留现有目录并恢复原目录后重试。": "The storage migration folders conflict or a folder has been replaced. Keep the existing folders and restore the original folder before trying again.",
+    "默认存储迁移记录无效。": "The default storage migration record is invalid.",
+    "默认存储迁移来源无效。": "The source of the default storage migration is invalid.",
+    "默认存储迁移目标无效。": "The destination of the default storage migration is invalid.",
+    "默认存储迁移目录身份无效。": "The folder identity in the default storage migration record is invalid.",
+    "新旧应用配置目录同时存在；请确认要保留的配置后重试，应用不会自动合并。": "Both the old and new application configuration folders exist. Confirm which configuration to keep before trying again. The application will not merge them automatically.",
+    "旧应用数据位置无效。": "The previous application data location is invalid.",
+    "旧应用数据与配置目录不匹配。": "The previous application data and configuration folders do not match.",
+    "旧默认数据目录存在但缺少已验证的配置；请恢复原配置后重试。": "The previous default data folder exists, but its verified configuration is missing. Restore the original configuration before trying again.",
+    "存储迁移目录在加锁期间发生变化。": "A storage migration folder changed while the locks were being acquired.",
+    "存储迁移绑定与恢复记录不匹配。": "The storage location bindings do not match the migration recovery record.",
+    "历史数据位置记录无效。": "The record of previous data locations is invalid.",
+    "迁移后的数据目录身份不匹配。": "The migrated data folder does not match its recorded identity.",
+    "迁移后的配置目录身份不匹配。": "The migrated configuration folder does not match its recorded identity.",
+    "审核图像清理记录无效；已阻止继续审核和清理。": "The review image deletion record is invalid. Further review and deletion are blocked.",
+    "审核图像清理清单无效。": "The review image deletion manifest is invalid.",
+    "审核记录在读取前发生变化。": "The review record changed before it could be read.",
+    "审核记录在读取期间发生变化。": "The review record changed while it was being read.",
+    "计数结果路径无效。": "The count result path is invalid.",
+    "只能释放已完成且已确认的计数任务图像。": "Session images can only be deleted for completed and confirmed counting jobs.",
+    "计数分析记录不属于当前任务。": "The counting analysis record does not belong to this job.",
+    "计数分析记录与任务不一致。": "The counting analysis record does not match the job.",
+    "已确认计数结果目录不一致。": "The confirmed count result folders do not match.",
+    "已确认会话引用了不同的分析记录。": "The confirmed session refers to a different analysis record.",
+    "计数进程记录无效。": "The counting process record is invalid.",
+    "计数进程标识无效。": "The counting process identifier is invalid.",
+    "该计数任务仍有活动进程，请等待结束后重试。": "This counting job still has an active process. Wait for it to finish before trying again.",
+    "无法核验计数进程是否已结束。": "Could not verify that the counting process has finished.",
+    "计数确认记录不一致。": "The count confirmation records do not match.",
+    "计数显示通道记录无效。": "The counting display channel record is invalid.",
+    "审核图像清理清单与分析登记不一致。": "The review image deletion manifest does not match the analysis record.",
+    "待清理文件目录已改变。": "The folder containing files selected for deletion has changed.",
+    "待清理文件已改变。": "A file selected for deletion has changed.",
+    "待清理文件已改变；请检查任务数据。": "A file selected for deletion has changed. Check the job data.",
+    "已释放图像重新出现；请检查任务数据。": "Previously deleted session images have reappeared. Check the job data.",
+    "将仅删除继续审核所需的内部图像；所有已确认结果文件和原图保留。": "Only internal images needed to resume review will be deleted. All confirmed result files and original images will be preserved.",
+    "任务数据已改变，请重新查看清理确认。": "The job data has changed. Review the deletion confirmation again.",
+    "该任务没有可释放的审核图像。": "This job has no review images available for deletion.",
+    "正在释放继续审核所需的内部图像…": "Deleting internal images used to resume review…",
+    "继续审核所需的内部图像已释放；原图和全部已确认结果文件保留。此任务不能再继续审核。": "Internal images needed to resume review have been deleted. Original images and all confirmed result files are preserved. This job can no longer be reviewed.",
+    "报告名称未能更新，已保存的结果仍可查看。": "Could not update the report name. Saved results can still be viewed.",
     "通道%1": "Channel %1",
     "Z层%1": "Z plane %1",
     "图像组 %1 · %2": "Series %1 · %2",
@@ -430,8 +493,6 @@
     "请核对 DAPI 通道。计数使用所选图像组与时间点的完整 XY 视野和全部 Z 层。": "Check the DAPI channel. Counting uses the full XY field and all Z planes of the selected series and time point.",
     "显示通道": "Display channels",
     "通道 %1 的标记物": "Marker for channel %1",
-    "默认颜色": "Default color",
-    "通道 %1 的显示颜色": "Display color for channel %1",
     "开始自动计数": "Start automatic counting",
     "开始前，请在“功能与维护”中安装细胞计数模块。": "Before starting, install Cell Counting in Modules & Maintenance.",
     "细胞计数编辑画布": "Cell counting editor canvas",
@@ -557,7 +618,6 @@
     "缺少有效的微米标定：": "Missing valid calibration in micrometers: ",
     "无法显示计数图像：Invalid slice frame dimensions": "Cannot display the counting image: Invalid slice frame dimensions",
     "请等待计数结果保存完成后退出。": "Wait for the counting results to finish saving before quitting.",
-    "DAPI 用于检测细胞核，辅助通道独立检测胞体；匹配为同一细胞的结果只计数一次。": "DAPI detects nuclei. The support channel separately detects cell bodies. Detections matched to the same cell are counted once.",
     "检测细胞核与胞体，并合并对应对象": "Detect nuclei and cell bodies, then combine matching observations",
     "确认 DAPI、辅助通道与显示设置后开始计数。": "Confirm DAPI, the support channel, and display settings, then start counting.",
     "自动计数": "Automatic counting",
@@ -915,7 +975,36 @@
     "运行环境 Cellpose 模型权重": "Cellpose weights in the runtime",
     "运行环境 Cellpose 权重 SHA-256": "Runtime Cellpose weights SHA-256",
     "运行环境 InstanSeg 模型权重": "InstanSeg weights in the runtime",
-    "运行环境 InstanSeg 权重 SHA-256": "Runtime InstanSeg weights SHA-256"
+    "运行环境 InstanSeg 权重 SHA-256": "Runtime InstanSeg weights SHA-256",
+    "界面语言仅支持英文（en）、西班牙语（es）和中文（zh）。": "The interface supports English (en), Spanish (es), and Chinese (zh).",
+    "将在 %1 秒后重启…": "Restarting in %1…",
+    "应用重启请求已失效，请重新检查更新。": "The restart request expired. Check for updates again.",
+    "应用更新请求未被接受，请重新检查更新。": "The update request was declined. Check for updates again.",
+    "应用更新已准备好，等待重新启动。": "The update is ready. Waiting to restart.",
+    "Mature": "Mature",
+    "Neonatal": "Neonatal",
+    "Astrocyte: %1": "Astrocyte: %1",
+    "High Likelihood: %1": "High Likelihood: %1",
+    "Unrecognized: %1": "Unrecognized: %1",
+    "Neurons: %1": "Neurons: %1",
+    "Migration publication requires two distinct absolute directory paths.": "Migration publication requires two distinct absolute directory paths.",
+    "The migration destination changed while waiting for coordinated access.": "The migration destination changed while waiting for coordinated access.",
+    "The migration destination must be an empty directory.": "The migration destination must be an empty directory.",
+    "Coordinated directory publication did not run.": "Coordinated directory publication did not run.",
+    "Loading analysis components": "Loading analysis components",
+    "Saving validated results and final ROIs": "Saving validated results and final ROIs",
+    "Checking isolated task paths and components": "Checking isolated task paths and components",
+    "Fiji is ready for ROI review": "Fiji is ready for ROI review",
+    "Fiji review cancelled": "Fiji review cancelled",
+    "Fiji measurement completed": "Fiji measurement completed",
+    "Analysis did not complete": "Analysis did not complete",
+    "Results and final ROIs were saved": "Results and final ROIs were saved",
+    "Analysis was cancelled before publication": "Analysis was cancelled before publication",
+    "The analysis engine stopped at its input or quality checks; no results were published": "The analysis engine stopped at its input or quality checks; no results were published",
+    "Complete": "Complete",
+    "Completed": "Completed",
+    "Cancelled": "Cancelled",
+    "原生候选与逐层证据已就绪，请复核并确认。": "Native candidates and per-plane evidence are ready for review and confirmation."
   },
   "templates": [
     {
@@ -1129,7 +1218,10 @@
     },
     {
       "source": "无法发布迁移数据目录：{detail}",
-      "target": "The migrated data folder could not be finalized: {detail}"
+      "target": "The migrated data folder could not be finalized: {detail}",
+      "translate_fields": [
+        "detail"
+      ]
     },
     {
       "source": "{error}；未提交组件清理失败：{detail}",
@@ -1283,6 +1375,56 @@
     {
       "source": "分区参数 · {name}",
       "target": "Compartment parameter · {name}"
+    },
+    {
+      "source": "存储迁移记录缺失或不是普通文件：{path}",
+      "target": "The storage migration record is missing or is not a regular file: {path}"
+    },
+    {
+      "source": "存储迁移记录不属于 Project Leap：{path}",
+      "target": "The storage migration record does not belong to Project Leap: {path}"
+    },
+    {
+      "source": "存储迁移目录缺失或是符号链接：{path}",
+      "target": "The storage migration folder is missing or is a symbolic link: {path}"
+    },
+    {
+      "source": "审核文件必须是无链接的普通文件：{path}",
+      "target": "Review files must be regular files without symbolic or hard links: {path}"
+    },
+    {
+      "source": "审核记录必须为 JSON 对象：{path}",
+      "target": "The review record must be a JSON object: {path}"
+    },
+    {
+      "source": "无法重新启动应用：{detail}",
+      "target": "Could not restart the application: {detail}",
+      "translate_fields": [
+        "detail"
+      ]
+    },
+    {
+      "source": "缺少有效的微米标定：{axes}",
+      "target": "Missing valid calibration in micrometers: {axes}"
+    },
+    {
+      "source": "报告名称未能更新，已保存的结果仍可查看。 {detail}",
+      "target": "Could not update the report name. Saved results can still be viewed. {detail}"
+    },
+    {
+      "source": "{message}\nCellpose 模型仍由其他已安装模块使用，已保留。",
+      "target": "{message}\nThe Cellpose model was retained because other installed modules still use it.",
+      "translate_fields": [
+        "message"
+      ]
+    },
+    {
+      "source": "无法读取应用更新状态：{detail}",
+      "target": "Could not read the application update status: {detail}"
+    },
+    {
+      "source": "The analysis engine stopped with code {code}",
+      "target": "The analysis engine stopped with code {code}"
     }
   ]
 }

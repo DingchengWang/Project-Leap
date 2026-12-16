@@ -1,4 +1,4 @@
-"""Actual Cocoa/Qt Quick language checks with isolated components and no workers."""
+"""Three-language Qt Quick checks with isolated components and no workers."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-os.environ.setdefault("QT_QPA_PLATFORM", "cocoa")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +27,7 @@ from leap_desktop.i18n import LocaleManager
 from leap_desktop.paths import AppPaths
 from leap_desktop import maintenance
 from tools.refinement_ui_probe import QtUiHarness, make_fixture_seed
+from test_fluorescence_import_ui import OffscreenImportHarness
 import shiboken6
 
 
@@ -61,7 +62,8 @@ class QmlLocalizationTests(unittest.TestCase):
         self.assertEqual(maintenance.install_component(self.paths.home, bundle)["status"], "ready")
         self.backend._refresh_modules()
         output = os.environ.get("LEAP_LOCALIZATION_UI_EVIDENCE_DIR")
-        self.ui = QtUiHarness(self.backend, output=Path(output) / self.id().split(".")[-1] if output else None)
+        harness = QtUiHarness if self.app.platformName() == "cocoa" else OffscreenImportHarness
+        self.ui = harness(self.backend, output=Path(output) / self.id().split(".")[-1] if output else None)
         self.engine, self.window = self.ui.engine, self.ui.window
         self.addCleanup(self.dispose)
 
@@ -90,12 +92,29 @@ class QmlLocalizationTests(unittest.TestCase):
         self.assertTrue(choice.property("enabled"))
         # Exercise closed-control keyboard navigation. The native menu's
         # AppKit interaction is checked separately in test_choicebox.py.
-        self.ui.press_navigation("page:settings")
+        if self.app.platformName() == "cocoa":
+            self.ui.press_navigation("page:settings")
+        else:
+            self.window.requestActivate()
+            self.ui.settle()
         choice.forceActiveFocus(Qt.FocusReason.TabFocusReason)
         self.assertTrue(choice.property("activeFocus"))
         QTest.keyClick(self.window, Qt.Key_End if language == "zh" else Qt.Key_Home)
+        if language == "es":
+            QTest.keyClick(self.window, Qt.Key_Down)
         self.settle()
         self.assertEqual(self.backend.language, language)
+
+    def test_language_order_mapping_and_control_width(self):
+        self.backend.setPage("settings"); self.settle()
+        choice = self.ui.find("languageChoice")
+        self.assertEqual(choice.property("count"), 3)
+        self.assertEqual(choice.width(), 170)
+        for index, (language, label) in enumerate((("en", "English"), ("es", "Español"), ("zh", "中文"))):
+            self.choose_language(language)
+            self.assertEqual(choice.property("currentIndex"), index)
+            self.assertEqual(choice.property("displayText"), label)
+            self.assertEqual(LocaleManager(self.paths.home).language, language)
 
     def test_default_english_and_settings_language_and_data_actions(self):
         self.assertEqual(self.backend.language, "en")
@@ -114,7 +133,7 @@ class QmlLocalizationTests(unittest.TestCase):
         self.assertEqual(len(editable_controls), 2)
         for width, height in ((1210, 820), (900, 620)):
             self.window.setWidth(width); self.window.setHeight(height)
-            for language, mode in (("en", "light"), ("zh", "light"), ("en", "dark"), ("zh", "dark")):
+            for language, mode in ((language, mode) for mode in ("light", "dark") for language in ("en", "es", "zh")):
                 self.backend.setLanguage(language); self.backend.setAppearanceMode(mode); self.settle()
                 cards = [self.ui.find(name) for name in
                          ("languageAppearanceCard", "storageDataCard", "updatesUninstallRow", "aboutCard")]
@@ -132,14 +151,14 @@ class QmlLocalizationTests(unittest.TestCase):
                 button_rect = button.mapRectToScene(button.boundingRect())
                 self.assertAlmostEqual(button_rect.center().x(), uninstall_rect.center().x(), delta=1)
                 self.assertAlmostEqual(button_rect.center().y(), uninstall_rect.center().y(), delta=1)
-                labels = {"openDataFolderButton": ("Open application data", "打开软件数据"),
-                          "chooseDataDirectoryButton": ("Change storage folder", "更改存储目录"),
-                          "clearCacheButton": ("Clear cache", "清理缓存"),
-                          "uninstallButton": ("Uninstall application", "卸载软件"),
-                          "openLicensesButton": ("Licenses", "许可证")}
+                labels = {"openDataFolderButton": ("Open application data", "Abrir carpeta de datos", "打开软件数据"),
+                          "chooseDataDirectoryButton": ("Change storage folder", "Cambiar carpeta de datos", "更改存储目录"),
+                          "clearCacheButton": ("Clear cache", "Borrar caché", "清理缓存"),
+                          "uninstallButton": ("Uninstall application", "Desinstalar aplicación", "卸载软件"),
+                          "openLicensesButton": ("Licenses", "Licencias", "许可证")}
                 for name, translations in labels.items():
                     button = self.ui.find(name)
-                    self.assertEqual(button.property("text"), translations[language == "zh"])
+                    self.assertEqual(button.property("text"), translations[("en", "es", "zh").index(language)])
                     button_rect = button.mapRectToScene(button.boundingRect())
                     for text in visual_items(button):
                         if text.inherits("QQuickText"):
@@ -173,16 +192,18 @@ class QmlLocalizationTests(unittest.TestCase):
     def test_actual_language_choice_refreshes_all_pages_and_persists(self):
         for width, height in ((1210, 820), (900, 620)):
             self.window.setWidth(width); self.window.setHeight(height)
-            for language in ("zh", "en"):
+            for language in ("es", "zh", "en"):
                 self.choose_language(language)
                 self.assertEqual(LocaleManager(self.paths.home).language, language)
-                expected = {"analysis": ("星形胶质细胞荧光强度分析", "Astrocyte Fluorescence Intensity Measurement"), "jobs": ("任务与结果", "Jobs & Results"),
-                            "maintenance": ("功能与维护", "Modules & Maintenance"), "settings": ("设置", "Settings")}
+                expected = {"analysis": ("Astrocyte Fluorescence Intensity Measurement", "Medición de la intensidad de fluorescencia de astrocitos", "星形胶质细胞荧光强度分析"),
+                            "jobs": ("Jobs & Results", "Tareas y resultados", "任务与结果"),
+                            "maintenance": ("Modules & Maintenance", "Gestión de módulos", "功能与维护"),
+                            "settings": ("Settings", "Configuración", "设置")}
                 for page, labels in expected.items():
                     self.backend.setPage(page); self.settle()
                     texts = self.visible_texts()
-                    self.assertIn(labels[0 if language == "zh" else 1], texts)
-                    if language == "en":
+                    self.assertIn(labels[("en", "es", "zh").index(language)], texts)
+                    if language in ("en", "es"):
                         self.assertFalse([text for text in texts if re.search(r"[\u3400-\u9fff]", text) and text != "中文"])
 
     def test_language_can_change_while_running_and_identifiers_stay_raw(self):
@@ -205,7 +226,7 @@ class QmlLocalizationTests(unittest.TestCase):
         self.backend._run_dir = run_dir
         before_request = hashlib.sha256(request_file.read_bytes()).hexdigest()
         before_status = (self.backend.busy, self.backend.status, self.backend.progress)
-        for language in ("zh", "en"):
+        for language in ("es", "zh", "en"):
             self.choose_language(language)
             self.backend.setPage("analysis"); self.settle()
             texts = self.visible_texts()
@@ -224,7 +245,7 @@ class QmlLocalizationTests(unittest.TestCase):
                                     "time_count": 1, "channel_count": 3, "channel_hints": ["Channel 1", "Channel 2", "Channel 3"]}
         self.backend._channel_roles = ["Ignore", "eGFP", "KCNN2"]
         self.settle()
-        for language, expected in (("zh", "未包含"), ("en", "Not included")):
+        for language, expected in (("zh", "未包含"), ("en", "Not included"), ("es", "No incluido")):
             self.choose_language(language)
             self.backend.setPage("analysis"); self.settle()
             for marker in ("DAPI", "GFAP"):

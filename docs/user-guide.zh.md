@@ -2,24 +2,22 @@
 
 [English](user-guide.en.md) · [项目首页](../README_中文.md) · [关于](about.zh.md)
 
-**当前版本：Project Leap v1.0.0。** 安装主程序后，选择需要的分析模块，再按模块指南准备图像、运行分析并审核结果。本指南说明安装、历史分析管理和软件设置。
+**Project Leap v1.0.1（Build 7）** 适用于配备 Apple 芯片、运行 macOS 27 或更高版本的 Mac。下载主程序、安装模块和获取更新时需要联网。分析在本机完成。
 
-## 1. 安装主程序
+## 1. 安装或升级主程序
 
-需要运行 **macOS 27 或更高版本的 Apple Silicon Mac**。下载主程序、安装模块和获取更新时需要联网。
+1. 在 [v1.0.1 发布页面](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1)下载 `Project-Leap-1.0.1-macOS-arm64.dmg`。
+2. 如果已安装旧版，请先完成正在进行的分析和审核，再退出软件。保留原有数据和设置目录。
+3. 打开 DMG，将 **Project Leap.app** 拖入“**应用程序**”。升级时，替换原有应用。
+4. 复制完成后推出 DMG，从“应用程序”打开 Project Leap。
 
-1. 打开[项目官网](https://dingchengwang.github.io/Project-Leap/zh/)或 [GitHub Releases](https://github.com/DingchengWang/Project-Leap/releases)。
-2. 下载 [`Project-Leap-1.0.0-macOS-arm64.dmg`](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg)。
-3. 打开 DMG，将 **Project Leap.app** 拖入**应用程序（Applications）**文件夹。
-4. 从“应用程序”打开 Project Leap。复制完成后即可推出 DMG。
-
-公开 DMG 包含主程序本体。分析模块及其依赖通过 Project Leap 安装。
+公开 DMG 仅包含主程序。你可以在软件中选择所需的分析模块，Project Leap 会一并下载依赖组件。
 
 ### macOS 阻止首次启动时
 
-系统可能提示无法验证开发者，或 Apple 无法检查应用是否包含恶意软件。
+本版采用本地签名（ad hoc），未经 Apple 公证。macOS 可能提示无法验证开发者，或 Apple 无法检查应用是否包含恶意软件。
 
-如果你从项目发布页面下载了应用，并决定继续打开：
+仅当你信任下载来源，并确认 DMG 的 SHA-256 校验值与发布页面一致时，才按照以下步骤操作。
 
 1. 先尝试打开一次 **Project Leap.app**，然后关闭提示。
 2. 进入**系统设置 → 隐私与安全性**，向下找到阻止此应用的提示。
@@ -36,18 +34,18 @@ macOS 会保存该应用的例外设置。上述步骤依据 [Apple 对未公证
 
 可以安装一个模块，也可以同时安装两个。Project Leap 会一并安装所需依赖，其中荧光模块使用 Fiji 审核感兴趣区域。
 
-分析或审核进程正在使用组件时，软件暂停安装和修复。完成相关操作后再维护模块。
+如果分析或审核正在使用组件，请先完成相关工作，再安装或修复模块。安装后可在模块卡片上查看实际版本。新版本可能先在 GitHub 发布，加入更新目录后才会在软件内提供。
 
 <!-- leap-media:start guide-modules -->
 <figure class="media-figure">
-<a class="media-link" href="site-content/assets/images/app-modules-zh.png"><img src="site-content/assets/images/app-modules-zh.png" alt="两个分析模块均已安装。" width="3808" height="1036" loading="lazy" decoding="async"></a>
-<figcaption>两个分析模块均已安装。</figcaption>
+<a class="media-link" href="site-content/assets/images/app-modules-zh.png"><img src="site-content/assets/images/app-modules-zh.png" alt="各模块卡片分别显示已安装的版本和“检查并修复”按钮。" width="1948" height="1092" loading="lazy" decoding="async"></a>
+<figcaption>各模块卡片分别显示已安装的版本和“检查并修复”按钮。</figcaption>
 </figure>
 <!-- leap-media:end guide-modules -->
 
 ## 3. 选择模块并开始分析
 
-在侧边栏选择已安装模块，进入其**分析工作台**。按对应指南完成图像选择、通道指定、分析、审核和保存：
+在侧边栏选择已安装的模块，打开其“**分析工作台**”。各模块的使用指南介绍了图像选择、通道设置、分析、审核和保存步骤。
 
 | 模块 | 用途 | 指南 |
 |---|---|---|
@@ -56,7 +54,11 @@ macOS 会保存该应用的例外设置。上述步骤依据 [Apple 对未公证
 
 分析期间，**运行细节**显示进度和提示。你可以切换查看其他页面或模块，待当前分析结束后再启动下一项分析。
 
-完成人工审核后，通过模块内的控件保存结果。细胞计数会把编辑内容保存为草稿，供之后继续审核；点击**确认并保存 Astrocyte 计数**后，软件才保存确认结果。确认后的新修改仍属于草稿，需要再次确认才能保存为新的结果版本。
+**荧光分析**开始前，可以在“**图像导入**”右上角点击“**移除**”或“**更换图像**”。原始 TIFF 保留在原位置。“**当前显示预览**”标明预览图所示的通道和 Z 层。在 Fiji 中选择 **Measure Now** 可直接测量，选择 **Review ROIs** 则先审核和编辑区域。新报告的文件名为 `Astrocyte Fluorescence Intensity Report.txt`，旧任务的报告可能仍使用 `IHC_2D_Analysis_Report.txt`。
+
+**细胞计数**开始前，点击“**显示通道与颜色**”中的通道色块打开 macOS 系统调色盘。可以直接选色，也可以在“**颜色滑块 → RGB 滑块**”中输入十六进制色码。点击通道行的“**恢复默认**”即可还原默认色。颜色设置会影响审核画面和保存的叠加图，不改变自动检测结果。
+
+计数编辑器会将修改保存为草稿。点击“**确认并保存 Astrocyte 计数**”后，软件保存编号叠加图、CSV 表格和会话记录。保存成功后编辑器关闭。重新打开计数并再次确认，可将修改保存为新的结果版本。
 
 ## 4. 查看和管理历史分析
 
@@ -64,36 +66,44 @@ macOS 会保存该应用的例外设置。上述步骤依据 [Apple 对未公证
 
 - 点击预览或文件名可打开相应文件。已完成任务的**打开结果文件夹**可定位其输出目录。
 - 展开**运行细节**可查看已保存的软件、输入、参数、审核和耗时记录，具体内容取决于该任务保存了哪些信息。
-- 计数任务可通过**重新打开计数**编辑已保存的计数，或通过**继续审核计数**恢复已有审核会话。保存修改的方法见计数模块指南。
+- 对于保留了内部会话图像的计数任务，点击“**重新打开计数**”可编辑已确认的结果，点击“**继续审核计数**”可恢复尚未完成的审核。
 - 点击**刷新占用**，更新各分析在软件内部占用磁盘空间的估计值。
 
-删除单项分析可点击该行的垃圾桶按钮；批量删除时，点击**多选**，勾选记录后点击**删除所选**。确认前请核对范围：这会永久删除所选分析在软件内部保存的数据，原始图像和已导出到软件数据目录之外的文件会保留。选择**一个月内不再询问**后，软件会暂停显示删除确认，并在一个日历月后恢复询问。
+### 保留审核数据或释放存储空间
 
-重新分析和查看原始 Z 层需要原始图像，请保留这些文件。计数会话提示原图已移动时，可使用会话内的重新定位入口，由软件核对新路径的图像是否与该任务匹配。
+如需继续审核计数，请保留内部会话图像。即使原始 TIFF 暂时不可用，仍可在已保存的最大强度投影图上编辑计数。重新分析或查看原始 Z 切片需要保留原始 TIFF。如果移动了文件，请在计数编辑器中点击“**重新定位原图…**”，由软件核对文件与任务是否匹配。
+
+确认计数并关闭编辑器后，在“**任务详情**”中点击“**删除内部会话图像**”可查看预计释放的空间。点击“**永久删除**”后，软件会移除该任务所有版本共用的审核投影图、合成预览图和三维分割标签。此后，任何版本都无法再继续审核，也无法查看原分割掩膜。原始 TIFF、已确认计数、CSV 表格、叠加图和会话记录均会保留。软件每次都会要求确认。
 
 <!-- leap-media:start guide-jobs -->
 <figure class="media-figure">
-<a class="media-link" href="site-content/assets/images/app-jobs-zh.png"><img src="site-content/assets/images/app-jobs-zh.png" alt="展开的荧光分析记录显示叠加图预览、导出文件和打开结果文件夹的按钮。" width="3808" height="1464" loading="lazy" decoding="async"></a>
-<figcaption>展开的荧光分析记录显示叠加图预览、导出文件和打开结果文件夹的按钮。</figcaption>
+<a class="media-link" href="site-content/assets/images/app-jobs-zh.png"><img src="site-content/assets/images/app-jobs-zh.png" alt="此处使用合成数据示范计数任务详情。用户可查看确认计数、重新打开计数或删除内部会话图像。" width="2880" height="1760" loading="lazy" decoding="async"></a>
+<figcaption>此处使用合成数据示范计数任务详情。用户可查看确认计数、重新打开计数或删除内部会话图像。</figcaption>
 </figure>
 <!-- leap-media:end guide-jobs -->
+
+### 删除整项任务
+
+点击任务行的垃圾桶按钮可删除单项任务。批量删除时，点击“**多选**”，勾选记录后点击“**删除所选**”。这会永久删除所选任务在软件内部保存的数据和结果。软件数据目录之外的原始图像和导出副本会保留。选择“**一个月内不再询问**”后，软件会暂停显示整项任务的删除提示，一个日历月后恢复。删除内部会话图像时仍需单独确认。
 
 ## 5. 调整设置
 
 ### 语言与外观
 
-进入**设置 → 语言与外观**。**界面语言**可选 **English** 或**中文**；**外观**可选**跟随系统**、**浅色**或**深色**。Fiji 和浏览器打开的页面使用各自的外观设置。
+进入**设置 → 语言与外观**。**界面语言**可选 **English**、**Español** 或**中文**；**外观**可选**跟随系统**、**浅色**或**深色**。界面语言切换后立即生效，重启后仍然保留。系统对话框与 Fiji 可能使用各自的语言设置。Fiji 和浏览器打开的页面使用各自的外观设置。
 
 <!-- leap-media:start guide-appearance -->
 <figure class="media-figure">
-<a class="media-link" href="site-content/assets/images/app-appearance-zh.png"><img src="site-content/assets/images/app-appearance-zh.png" alt="在设置中选择界面语言与浅色外观。" width="3256" height="408" loading="lazy" decoding="async"></a>
-<figcaption>在设置中选择界面语言与浅色外观。</figcaption>
+<a class="media-link" href="site-content/assets/images/app-appearance-zh.png"><img src="site-content/assets/images/app-appearance-zh.png" alt="在“设置”中选择界面语言和外观。" width="1828" height="374" loading="lazy" decoding="async"></a>
+<figcaption>在“设置”中选择界面语言和外观。</figcaption>
 </figure>
 <!-- leap-media:end guide-appearance -->
 
 ### 存储与迁移
 
-**设置 → 存储与数据**显示当前软件数据目录。点击**打开软件数据**可在 Finder 中打开它。该目录包含已安装组件、任务记录、审核数据和保存的结果。
+进入“**设置 → 存储与数据**”，点击“**打开软件数据**”，可在 Finder 中查看已安装组件、任务记录、审核数据和保存的结果。默认数据目录为 `~/Library/Application Support/Project Leap Support`，设置单独保存在 `~/Library/Application Support/Project Leap Settings`。
+
+升级后首次打开软件时，Project Leap 会核验并迁移原有默认目录。自定义数据位置保持不变。如果软件提示新旧目录冲突，请在核对数据归属前保留两个目录及其中的文件。
 
 需要迁移时，先完成正在进行的工作，点击**更改存储目录**，选择一个**新的空文件夹**。等待软件迁移、校验数据并完成重启。请通过此入口更改受管理数据的位置；在 Finder 中直接移动文件夹会使软件仍指向原来的路径。
 
@@ -105,11 +115,13 @@ macOS 会保存该应用的例外设置。上述步骤依据 [Apple 对未公证
 
 ### 更新软件
 
-进入**设置 → 软件更新 → 检查更新**，统一检查主程序和已安装模块。按更新提示操作；组件下载并校验后才会启用，主程序更新会重新启动软件。更新所需的组件仍在使用时，会等待相关工作结束。
+进入“**设置 → 软件更新 → 检查更新**”，统一检查主程序和已安装模块。软件会等待相关组件不再被占用，并在安装前校验下载内容。如果主程序和模块同时更新，主程序重启后可继续安装已下载的模块。
+
+从 v1.0.1 开始，主程序因更新即将重启时，窗口顶部会显示三秒倒计时。从 v1.0.0 发起升级时，仍沿用旧版的重启方式。仅更新模块时不重启。
 
 ### 检查并修复模块
 
-在**功能与维护**中，点击已安装模块的**检查并修复**。软件会检查组件内容，并以**当前已安装的同一版本**修复缺失或损坏的组件。完整校验通过时，会提示无需修复。需要升级到可用的新版本时，使用**检查更新**。
+在**功能与维护**中，点击已安装模块的**检查并修复**。检查共享组件时，进度也只显示在发起检查的模块卡片上。软件会检查组件内容，并以**当前已安装的同一版本**修复缺失或损坏的组件。完整校验通过时，会提示无需修复。需要升级到可用的新版本时，使用**检查更新**。
 
 ### 删除模块或卸载软件
 
@@ -126,6 +138,7 @@ macOS 会保存该应用的例外设置。上述步骤依据 [Apple 对未公证
 | 维护按钮不可用 | 完成当前占用组件的分析、审核或更新，再重试。 |
 | 分析失败或中断 | 在**任务与结果**中查看该任务的提示和**运行细节**，按模块指南处理对应步骤；提示明确指向组件问题时再修复模块。 |
 | 结果预览无法载入 | 点击预览打开原输出文件，或使用**打开结果文件夹**。 |
+| 迁移后的旧计数任务在“运行细节”中缺少部分审核数量 | 点击“**打开结果文件夹**”，在 `Cell_Count_Session.json` 中查看确认时的待审核数量（`pending_count`）、排除数量（`excluded_count`）和人工删除数量（`deleted_count`）。已确认的总数仍会保留。 |
 | 找不到原图或软件数据目录 | 恢复原位置或重新连接磁盘；移动后的计数原图可通过会话内入口重新定位。 |
 
 报告问题时，请提供 Project Leap 版本、模块版本、macOS 版本、失败操作和完整提示。只有在有权分享图像数据时才附上图像。

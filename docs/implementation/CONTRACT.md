@@ -4,11 +4,11 @@
 
 ## 主程序与模块
 
-Project Leap v1.0.0 面向 Apple Silicon，最低系统为 macOS 27。主程序管理任务、显示与审核，不载入 torch。生产入口接受数据和配置位置参数；荧光模块的人工 Fiji 审核不可通过请求参数跳过。
+Project Leap v1.0.1（Build 7）面向 Apple Silicon，最低系统为 macOS 27。主程序管理任务、显示与审核，不载入 torch。生产入口接受数据和配置位置参数；荧光模块的人工 Fiji 审核不可通过请求参数跳过。
 
 模块描述符使用 schema 4，通过 `science_runtime` 指定科学运行环境的精确版本。`host_api` 和 `platform` 必须与宿主匹配，宿主构建号必须不低于描述符的 `minimum_host_build`。当前宿主 API 为 1，平台为 `macos-arm64`；各模块的最低构建要求以实际发布的描述符和组件目录为准。`cellpose-model` 独立保存固定模型权重，Fiji 也作为独立依赖发布。
 
-应用保留 bundle ID `org.projectleap.prototype.d`、默认数据目录 `Project Leap Prototype D` 和配置目录 `Project Leap Prototype D Settings`，以继续使用这些目录中的已有任务。应用不会自动迁移或合并其他安装的数据。
+应用保留既有 bundle ID 和存储身份。默认数据目录为 `Project Leap Support`，独立配置目录为 `Project Leap Settings`。启动时仅迁移绑定和身份均通过验证的旧默认目录，保留用户自定义路径、历史任务与原始文件。目录冲突时停止迁移。联合更新重启后，若组件暂存计划记录的是已迁移的旧默认根目录，程序只接受与迁移记录及同一计划 ID 精确匹配的路径。续装和清理均在当前数据根下执行。
 
 导航先显示荧光，再显示计数及后续模块。模块说明入口读取模块目录中的 `github_url`，仅在地址已配置时显示，并在浏览器中打开该地址。参考文献与许可证页面以本地 HTML 随应用冻结和签名。
 
@@ -18,9 +18,9 @@ Project Leap v1.0.0 面向 Apple Silicon，最低系统为 macOS 27。主程序�
 
 计数请求包含图像、图像组、时间点、DAPI 和通道映射字段。`support_channel` 必须与 DAPI 通道不同，`support_marker` 声明辅助通道标记物，`display_channels` 至少选择一个通道，默认包含 DAPI 和辅助通道。通道索引从 0 开始，请求不含核直径字段。ALDH1L1 的默认显示颜色为 `#00FF00`；用户已保存或显式指定的颜色优先。
 
-DAPI 使用局部 Z 事件范围的原生 XY 最大投影，作为固定 `cpsam_v2` 的二维模型输入；引擎随后从原体积恢复三维核身份。所选弥散性辅助通道独立进行三维信号聚集，生成胞体观察，不调用 Cellpose。标记物名称不控制隐藏算法分支。定位统计用于安排原像素计算；核和胞体分别保留真实掩膜、原图 XYZ 标定与逐层交点。真正单层输入按单层处理，未知 Z 间距保持未知。
+DAPI 使用局部 Z 事件范围的原生 XY 最大投影，作为固定 `cpsam_v2` 的二维模型输入；引擎随后从原体积恢复三维核身份。所选弥散性辅助通道独立进行三维信号聚集，生成胞体观察，不调用 Cellpose。标记物名称不控制隐藏算法分支。定位统计用于安排原像素计算；核和胞体分别保留真实掩膜、原图 XYZ 标定与逐层交点。新建多层计数任务需要有效的 XYZ 物理标定和相等的 X、Y 采样间距。真正单层输入只需有效的 XY 标定，未知 Z 间距保持未知。
 
-uint8/uint16 DAPI 使用全源精确直方图的 P1/P99 统一归一化，并保存范围和直方图。显示图像和定位摘要不作为核或胞体测量图像。核周信号接口 `measure_support(nucleus_mask, support_volume, spacing_xyz, marker, config=None)` 返回判断和指标；`support_discovery.py` 负责独立胞体发现，引擎整合原图区域与全局身份。物理邻域及开发阈值显式记录。现有真实图像验收材料为 Biocytin；具体候选上下文与关联判据仍需真实图像验证。
+对于 uint8/uint16 DAPI，原图各 Z 层共用由全源精确直方图计算的 P1/P99 显示范围。模型输入按各局部最大强度投影特征自身的 P1/P99 归一化。显示图像和定位摘要不作为核或胞体测量图像。核周信号接口 `measure_support(nucleus_mask, support_volume, spacing_xyz, marker, config=None)` 返回判断和指标；`support_discovery.py` 负责独立胞体发现，引擎整合原图区域与全局身份。物理邻域及开发阈值显式记录。现有真实图像验收材料为 Biocytin；具体候选上下文与关联判据仍需真实图像验证。
 
 `analysis.json` 使用 schema 2，`identity_model` 为 `multi_observation_cell_v1`。主要对象如下：
 
@@ -47,7 +47,7 @@ uint8/uint16 DAPI 使用全源精确直方图的 P1/P99 统一归一化，并保
 | Unrecognized | 其余 `review` | 黄色轻点，普通点击只选择；“加入计数”执行人工修正。 |
 | Neurons | `excluded` | 紫色小方形，普通点击只选择；“加入计数”执行人工修正。 |
 
-四类默认均显示。这些名称呈现已有状态与提示，不新增 `cell_type` 确认字段。只有引擎显式给出 `review_hint: "likely_astrocyte"`，界面才显示“高Astrocyte可能性”：该对象的 DAPI/Support 证据充分，仅因人工搜索区域的 XY 边界而待定，且没有其他真实 ROI/Z/model/overlap 身份问题或竞争关联。提示本身不改变计数。
+四类默认均显示，表示计数工作流中的状态，数据中没有已确认的生物学 `cell_type` 字段。只有引擎明确给出 `review_hint: "likely_astrocyte"` 时，界面才显示 High Likelihood。此时核周辅助信号已通过接受规则，唯一剩余限制是算法设定的 XY 搜索区域边界。仍有身份、模型边界、胞体或关联歧义的对象不显示此提示。提示本身不改变计数。
 
 Command 点击仅选择对象，可随后批量“加入计数”。手动删除写入 `deleted: true`，保留原 `status`，将对象隐藏并排除出计数；撤销可恢复。High Likelihood 和 Unrecognized 尚有对象时仍可保存。
 
@@ -57,7 +57,11 @@ Command 点击仅选择对象，可随后批量“加入计数”。手动删除
 
 审核字号 `label_size` 使用逻辑屏幕像素。PNG 字号按输出最长边的 1/128 计算，例如 4096 像素图使用 32 像素；会话另存 `export_label_size`，PNG 的 `label_size` 元数据记录导出字号。输出保留原图尺寸，不重采样。
 
-结果保存成功后，计数工作台清空当前审核会话，恢复到新图像输入状态；已保存任务可从“任务与结果”重开。保存失败时保留当前会话。切换工作台也会保留尚未完成保存的输入和审核状态。
+结果保存成功后，计数工作台清空当前审核会话，恢复到新图像输入状态；保留内部会话图像的已保存计数任务可从“任务与结果”重开。保存失败时保留当前会话。切换工作台也会保留尚未完成保存的输入和审核状态。
+
+用户可在已确认且已关闭的计数任务中单独删除内部会话图像。维护线程复核任务、修订与文件身份，删除内部投影图、合成预览和核／胞体标签。各版本的会话 JSON 仍保留原始引用，只供查阅。只要存在 `counting/review-storage.json`，就禁止从该任务或其任何修订继续审核。删除中断可重试，不得删除来源 TIFF 或正式结果。
+
+荧光模块完成结果发布后，主程序将新任务的报告标题及文件名统一为 `Astrocyte Fluorescence Intensity Report` 和 `Astrocyte Fluorescence Intensity Report.txt`。报告正文保持原字节，既有任务仍支持原文件名。
 
 ## 切片服务与显示
 

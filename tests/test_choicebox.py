@@ -41,6 +41,8 @@ class ChoiceHarness:
         self.engine = QQmlApplicationEngine()
         self.warnings = []
         self.engine.warnings.connect(lambda values: self.warnings.extend(str(value) for value in values))
+        self.engine.rootContext().setContextProperty("appearance", {
+            "dark": False, "reducedMotion": False, "accent": "#007aff"})
         self.engine.load(QUrl.fromLocalFile(str(FIXTURE)))
         assert self.engine.rootObjects(), self.warnings
         self.window = self.engine.rootObjects()[0]
@@ -220,8 +222,9 @@ class ChoiceBoxNativeMenus(unittest.TestCase):
         self.assertEqual(self.ui.snapshot()["display"], "时间点 3")
         self.ui.set("options", ["Series 1 · A", "Series 2 · B"]); self.ui.set("format", "series"); self.ui.set("selectedIndex", 0)
         self.native_action("keyboard:1", expected_index=1, expected_activations=2)
-        self.ui.set("options", ["English", "中文"]); self.ui.set("format", "language"); self.ui.set("selectedIndex", 0)
+        self.ui.set("options", ["English", "Español", "中文"]); self.ui.set("format", "language"); self.ui.set("selectedIndex", 0)
         self.native_action("keyboard:1", expected_index=1, expected_activations=3)
+        self.assertEqual(self.ui.snapshot()["display"], "Español")
         self.ui.set("selectable", False)
         self.probe.probe_prepare(b"escape")
         self.ui.click()

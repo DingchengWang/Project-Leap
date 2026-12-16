@@ -12,7 +12,8 @@ class SparkleUpdater:
     def __init__(self, bundle_path=None):
         self._library = None
         self._state = {"status": "unavailable", "message": "应用更新仅在已打包的 macOS 应用中可用。",
-                       "can_check": False, "session_in_progress": False}
+                       "can_check": False, "session_in_progress": False,
+                       "restart_ready": False, "restart_token": ""}
         self.bundle_path = Path(bundle_path) if bundle_path else self._application_bundle()
 
     @staticmethod
@@ -36,7 +37,8 @@ class SparkleUpdater:
         bridge = self.bundle_path / "Contents/Frameworks/libLeapSparkle.dylib"
         if not bridge.is_file():
             self._state = {"status": "unavailable", "message": "应用内缺少 Sparkle 更新桥。",
-                           "can_check": False, "session_in_progress": False}
+                           "can_check": False, "session_in_progress": False,
+                           "restart_ready": False, "restart_token": ""}
             return dict(self._state)
         try:
             library = ctypes.CDLL(str(bridge))
@@ -47,6 +49,8 @@ class SparkleUpdater:
             library.leap_sparkle_install.restype = ctypes.c_int
             library.leap_sparkle_set_installation_busy.argtypes = [ctypes.c_int]
             library.leap_sparkle_set_installation_busy.restype = None
+            library.leap_sparkle_confirm_restart.argtypes = [ctypes.c_char_p]
+            library.leap_sparkle_confirm_restart.restype = ctypes.c_int
             library.leap_sparkle_state_json.argtypes = []
             library.leap_sparkle_state_json.restype = ctypes.c_char_p
             self._library = library
@@ -54,7 +58,8 @@ class SparkleUpdater:
             return self.status()
         except (OSError, AttributeError) as exc:
             self._state = {"status": "failed", "message": "Sparkle 加载失败：" + str(exc),
-                           "can_check": False, "session_in_progress": False}
+                           "can_check": False, "session_in_progress": False,
+                           "restart_ready": False, "restart_token": ""}
             return dict(self._state)
 
     def status(self):
@@ -64,10 +69,17 @@ class SparkleUpdater:
         return dict(self._state)
 
     def set_installation_busy(self, busy):
-        """Allow downloads to proceed, retaining installation until the app is idle."""
+        """Update the idle guard without confirming a pending installation/restart."""
         self._main_thread()
         if self._library is not None:
             self._library.leap_sparkle_set_installation_busy(int(bool(busy)))
+
+    def confirm_restart(self, token):
+        """Release this ready update once; acceptance is not installation success."""
+        self._main_thread()
+        if self._library is None or not isinstance(token, str) or not token or "\x00" in token:
+            return False
+        return self._library.leap_sparkle_confirm_restart(token.encode("utf-8")) == 1
 
     def check_for_updates(self):
         """Inspect the appcast without downloading or installing an update."""
@@ -86,6 +98,10 @@ class SparkleUpdater:
         self.start()
         if self._library is not None:
             self._library.leap_sparkle_set_installation_busy(int(bool(installation_busy)))
-            self._library.leap_sparkle_install(expected_build.encode("utf-8"), expected_feed.encode("utf-8"),
-                                             expected_host_build.encode("utf-8"))
+            accepted = self._library.leap_sparkle_install(expected_build.encode("utf-8"), expected_feed.encode("utf-8"),
+                                                         expected_host_build.encode("utf-8"))
+            if accepted != 1:
+                state = self.status()
+                raise RuntimeError(state.get("message") if state.get("status") == "failed"
+                                   else "应用更新请求未被接受，请重新检查更新。")
         return self.status()

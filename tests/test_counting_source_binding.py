@@ -27,7 +27,8 @@ class SourceBindingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='counting-binding-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        library = ROOT / 'artifacts/prototype-d/native-counting/libLeapCountingStats.dylib'
+        library = Path(os.environ.get('LEAP_COUNTING_STATS_LIBRARY',
+                                      ROOT / 'runtime/build/libLeapCountingStats.dylib'))
         environment = patch.dict(os.environ, {'LEAP_COUNTING_STATS_LIBRARY': str(library)})
         environment.start()
         self.addCleanup(environment.stop)

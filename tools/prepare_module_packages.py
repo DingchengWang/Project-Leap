@@ -24,7 +24,7 @@ from build_counting_stats import PACKAGE_PATH as COUNTING_LIBRARY_PATH, SOURCE_P
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIRECTORY = "Project Leap Packages"
-DEFAULT_PACKAGE_ROOT = ROOT / "build/release-1.0.0/packages"
+DEFAULT_PACKAGE_ROOT = ROOT / "build/release-1.0.1/packages"
 FIJI_VERSION = "20260718.0417"
 MODEL_VERSION = "4.2.1.1"
 MODEL_SHA256 = "0f1cc3f7ecdd8a037a57c6c48d9d8921391be4cbce3fa9f13c3e3a2e1253c667"

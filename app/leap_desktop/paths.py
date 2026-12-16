@@ -8,6 +8,10 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 APPLICATION_ID = "org.projectleap.prototype"
+DEFAULT_DATA_NAME = "Project Leap Support"
+DEFAULT_CONFIG_NAME = "Project Leap Settings"
+LEGACY_DATA_NAME = "Project Leap Prototype D"
+LEGACY_CONFIG_NAME = "Project Leap Prototype D Settings"
 _BOUND_CONFIGS = {}
 
 
@@ -111,12 +115,13 @@ class AppPaths:
         if explicit_home is not None:
             # Validate ownership/protected locations before creating any settings.
             explicit_home = ensure_app_home(explicit_home, create=False)
-        default = Path.home() / "Library" / "Application Support" / "Project Leap Prototype D"
+        support = Path.home() / "Library" / "Application Support"
+        default = support / DEFAULT_DATA_NAME
         if explicit_config is None and explicit_home is not None:
             marker = Path(explicit_home).expanduser() / "application.json"
             existing = json.loads(marker.read_text(encoding="utf-8")) if marker.is_file() and not marker.is_symlink() else {}
             explicit_config = existing.get("config_dir") or _isolated_config(explicit_home)
-        default_config = default.with_name(default.name + " Settings").resolve()
+        default_config = (support / DEFAULT_CONFIG_NAME).resolve()
         self.config_home = ensure_config_home(explicit_config or default_config)
         self.is_isolated = self.config_home != default_config
         self.settings_file = self.config_home / "storage.json"
@@ -175,7 +180,7 @@ class AppPaths:
         if isinstance(recorded_source, (str, os.PathLike)) and str(recorded_source):
             candidates.append(self.resolve_managed_path(recorded_source))
         if not self._packaged:
-            candidates.append(self.resources / "artifacts/release-1.0.0/packages")
+            candidates.append(self.resources / "artifacts/release-1.0.1/packages")
         for candidate in candidates:
             try:
                 candidate = Path(candidate).expanduser().absolute()

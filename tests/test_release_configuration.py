@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "app"))
 
 import build_app
-from build.release_policy import APP_FILES
+from build.release_policy import APP_FILES, MODULE_VERSIONS
 from leap_desktop import modules
 from release_support import load_settings, component_configuration, sparkle_configuration
 from verify_app_bundle import release_configuration_contract
@@ -52,11 +52,29 @@ class ReleaseConfigurationTests(unittest.TestCase):
         self.assertEqual(configuration, self.components)
         self.assertTrue(self.contract()["production_configuration_valid"])
         self.assertTrue(self.contract()["sparkle_configuration_valid"])
-        self.assertEqual(len(APP_FILES), 42)
+        self.assertEqual(len(APP_FILES), 44)
+        self.assertTrue({"locales/en.json", "locales/es.json"}.issubset(APP_FILES))
         self.assertEqual(self.settings["application"]["first_public_build"], 1)
         self.assertEqual(self.settings["application"]["bundle_identifier"], "org.projectleap.prototype.d")
         self.assertEqual({module["input_page"]: module["github_url"] for module in modules.list_modules()},
                          self.settings["module_repositories"])
+
+    def test_current_module_versions_match_catalog_and_package_targets(self):
+        expected = {"project-leap-2d": "1.1.2", "cell-counting": "1.0.1"}
+        self.assertEqual(MODULE_VERSIONS, expected)
+        self.assertEqual({m["id"]: m["version"] for m in modules.list_modules()}, expected)
+        assets = self.settings["components"]["assets"]
+        for module, version in expected.items():
+            self.assertEqual(assets[module]["version"], version)
+            self.assertIn("/v" + version + "/", assets[module]["url"])
+
+    def test_obsolete_names_are_limited_to_explicit_compatibility_sites(self):
+        from verify_app_bundle import unexpected_product_names
+        self.assertEqual(unexpected_product_names(ROOT / "app/leap_desktop"), [])
+        root = self.root / "app/leap_desktop"
+        (root / "qml").mkdir()
+        (root / "qml/Main.qml").write_text('Text { text: "Project Leap Prototype D" }')
+        self.assertEqual(unexpected_product_names(root), ["qml/Main.qml:1"])
 
     def test_empty_insecure_and_wrong_component_urls_fail(self):
         for url in ("", "http://example.org/components.json", "https://example.org/components.json"):
@@ -125,8 +143,8 @@ class ReleaseConfigurationTests(unittest.TestCase):
         analysis = mock.Mock(return_value=SimpleNamespace(pure=[], scripts=[], binaries=[], datas=[]))
         bundle = mock.Mock()
         environment = {"LEAP_BUILD_ROOT": str(root), "LEAP_BUILD_NAME": "Project Leap",
-                       "LEAP_BUILD_DISPLAY_NAME": "Project Leap", "LEAP_BUILD_VERSION": "1.0.0",
-                       "LEAP_BUILD_NUMBER": "1", "LEAP_SIGN_IDENTITY": "-"}
+                       "LEAP_BUILD_DISPLAY_NAME": "Project Leap", "LEAP_BUILD_VERSION": self.settings["application"]["version"],
+                       "LEAP_BUILD_NUMBER": "7", "LEAP_SIGN_IDENTITY": "-"}
         with mock.patch.dict(os.environ, environment), mock.patch.object(sys, "path", list(sys.path)):
             runpy.run_path(str(ROOT / "tools/build/project_leap.spec"), init_globals={
                 "Analysis": analysis, "PYZ": mock.Mock(), "EXE": mock.Mock(),
@@ -139,12 +157,15 @@ class ReleaseConfigurationTests(unittest.TestCase):
         plist = plistlib.loads(plistlib.dumps(arguments["info_plist"]))
         self.assertTrue(self.contract(sparkle=plist)["sparkle_configuration_valid"])
         self.assertEqual(arguments["bundle_identifier"], self.settings["application"]["bundle_identifier"])
-        self.assertEqual(plist["CFBundleVersion"], "1")
+        from leap_desktop.version import application_build, application_version
+        self.assertEqual(plist["CFBundleVersion"], application_build())
+        self.assertEqual(plist["CFBundleShortVersionString"], application_version())
+        self.assertEqual(application_version(), "1.0.1")
         payload = [Path(source).relative_to(ROOT / "app/leap_desktop").as_posix()
                    for source, destination in analysis.call_args.kwargs["datas"]
                    if destination.startswith("app/leap_desktop")]
         self.assertEqual(set(payload), APP_FILES)
-        self.assertEqual(len(payload), 42)
+        self.assertEqual(len(payload), 44)
 
     def test_executed_spec_rejects_stale_component_configuration(self):
         self.component_path.write_text(json.dumps(dict(self.components, public_key="")))

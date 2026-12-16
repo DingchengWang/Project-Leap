@@ -67,7 +67,7 @@ def age_state(backend):
     roles = backend.channelRoles
     gfap_only = bool(backend.imageInfo) and "DAPI" in roles and "GFAP" in roles and "eGFP" not in roles
     editable = backend.activeModuleId == "project-leap-2d" and not backend.parametersLocked
-    return {"selected": backend.ageProfile, "labels": [backend.locale.translate("自动"), "Mature", "Neonatal"],
+    return {"selected": backend.ageProfile, "labels": [backend.locale.translate("自动"), backend.locale.translate("Mature"), backend.locale.translate("Neonatal")],
             "enabled": [editable, editable, editable and not gfap_only],
             "accessibilityLabel": backend.locale.translate("图像年龄")}
 
@@ -149,6 +149,8 @@ class NativeStyle(QObject):
             raise RuntimeError("Native Liquid Glass must run on the main thread.")
 
     def _dispatch(self, raw_action, _context):
+        if self._backend.restartCountdownActive:
+            return
         action = raw_action.decode("utf-8")
         if action.startswith("page:") and action[5:] in _PAGES:
             self._backend.setPage(action[5:])

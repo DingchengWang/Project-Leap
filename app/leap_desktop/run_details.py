@@ -531,7 +531,8 @@ def _history_sources(details, run_dir, job, cancel):
     # Only known artifacts inside this run are read. No source TIFF or debug tree.
     artifacts = outcome.get("artifacts") or {}
     report = artifacts.get("report") if isinstance(artifacts, dict) else None
-    candidates = [run_dir / "workspace/Result/IHC_2D_Analysis_Report.txt"]
+    from .fluorescence_report import ENGINE_NAME, REPORT_NAME
+    candidates = [run_dir / "workspace/Result" / name for name in (REPORT_NAME, ENGINE_NAME)]
     if isinstance(report, str):
         path = Path(report)
         path = path if path.is_absolute() else run_dir / path

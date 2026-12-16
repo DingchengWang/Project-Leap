@@ -35,6 +35,41 @@ BUNDLE_IDENTIFIER = "org.projectleap.prototype.d"
 SCIENCE_BASELINE_SHA256 = "606ff719a8c74e0be446b36691fa415ce02855e65c4dfbd2b589d7015407597d"
 ENGINEERING_REVIEW_SHA256 = "bd35c62f4eaa686115abe45bb15e8703544996703a9e6dc1092af98a4a223367"
 PRODUCTION_ENGINEERING_REVIEW_SHA256 = "620267f187a6855c7ba4c0ee0ffe55746225651e95c46152aa5bd58d65f09a77"
+# The approved changes apply to one complete, previously verified engine tree.
+# Before and after hashes are pinned here, independently of the build report.
+PRE_OPTIMIZATION_ENGINE_SHA256 = "24876f14cc792d05b01ea3f9a863467a1b7607ed6a6bc9af8e36b45549853cd5"
+# Keep package metadata changes separate from the reviewed computation changes.
+MODULE_VERSION_REVIEW = {
+    "engine/leap_cell_counting/__init__.py": (
+        "78b72441b14126a766fc479e332dbb7f61fd9dce94160c20f6492667cacdb6e3",
+        "56eae344f7248e798f7727ea98f7be50afb17e1b19b4aaebdef281ad1b6d459c"),
+}
+PERFORMANCE_REVIEW = {
+    # Reuse occupied Z indices, footprint areas and membership masks.
+    "engine/leap_cell_counting/native_recovery.py": (
+        "7b77076c696f3f71a955777645b69cc22f2a9b7972325360c8255368ee21c277",
+        "788e70e69b9b52d621d0a7d4c7bd68dd9abce646f4ec0c777d0d5146649a8813"),
+    # Keep count grids local to one fixed-shape source scan.
+    "engine/leap_cell_counting/source_scan.py": (
+        "9b74ec55c3b12e7eff3d9d45c8768ee598148992aa2ad86a747b86dce63dd94b",
+        "07643a5a61c15711d7cad3e4603030c6c9305e095251b8be165f290f7817304a"),
+    # Reuse exact counts and avoid zero-width padding.
+    "engine/leap_cell_counting/statistics.py": (
+        "affd5cca2033aebdbbcdb56a8114dd254cf11cf411bb9abc6199d8d676483431",
+        "7e609d5cab4b4dab91b5a96102097fe61cca5f35ddf5ce49adac02c010acbfe4"),
+    # Avoid scanning integers for NaN or infinity.
+    "engine/leap_cell_counting/support_discovery.py": (
+        "dd859cde18913f3efa5bc1c459f6434231b378aa44c3134ba6354c1b915b3591",
+        "978494e5f58b4e0eb2a706989abc0113286d02b826ec4eaa87d0591b4da194bd"),
+    # Reuse previously evaluated mask pairs within one position.
+    "engine/project_leap_2d/segmentation/candidate_selection.py": (
+        "e858bf6b58bdbee2fc9d70d70bfbae547cb37d0ad40ff65232e439c73374d09f",
+        "72595e4dcc7f5462b5bb8227c9c8cfb399f9872185ce5fe355ec2c5c986f7db9"),
+    # Bound pending Z tasks and avoid scanning integers for NaN or infinity.
+    "engine/project_leap_2d/segmentation/z_position_quality.py": (
+        "60fb14c5cad68793f60b998f68097c4d17cf8688d95cdfcf796f502b4a37a75f",
+        "143c2788804a927cd2baf9ccd8dca2ac03d7b1ff5e7d46dbaedb1a78beea1e2a"),
+}
 ENGINEERING_ADAPTER_ORIGINALS = {
     "engine/project_leap_2d/desktop_paths.py": "6a07a5de2d0db06b6b88b6efdd035ee84f5d1ea6c0aabd47fdada5482bc6a7f3",
     "engine/project_leap_2d/desktop_adapter.py": "be9d6c2fc8753f2cd2f397b8a71b7e0f0f92c4021b833a90975ee3724bfa1358",
@@ -95,7 +130,7 @@ def catalog_contract(catalog):
 
 
 def scientific_source_contract(sources, baseline_evidence, adapter_evidence, pruning_evidence=None):
-    """Check the original baseline, then apply two pinned engineering reviews."""
+    """Verify the original baseline, the engineering reviews and the exact performance delta."""
     problems = []
     documents = []
     for label, evidence in (("baseline", baseline_evidence), ("engineering adapters", adapter_evidence)):
@@ -172,6 +207,20 @@ def scientific_source_contract(sources, baseline_evidence, adapter_evidence, pru
                         expected.pop(path, None)
                     else:
                         expected[path] = after
+    # Reconstruct the pre-optimization inventory before checking its full digest.
+    # This also covers counting, which is outside the historical fluorescence baseline.
+    previous = {path: value for path, value in sources.items() if path.startswith("engine/")}
+    for path, (before, after) in {**PERFORMANCE_REVIEW, **MODULE_VERSION_REVIEW}.items():
+        if previous.get(path) != after:
+            problems.append("Unexpected optimized engine source: " + path)
+        previous[path] = before
+        if path.startswith("engine/project_leap_2d/"):
+            if expected.get(path) != before:
+                problems.append("Unexpected performance review base: " + path)
+            expected[path] = after
+    encoded = json.dumps(previous, sort_keys=True, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != PRE_OPTIMIZATION_ENGINE_SHA256:
+        problems.append("Pre-optimization engine inventory differs from the reviewed snapshot")
     current = {path: value for path, value in sources.items() if path.startswith("engine/project_leap_2d/")}
     mismatches = sorted(path for path in set(current) | set(expected) if current.get(path) != expected.get(path))
     if mismatches:
@@ -180,6 +229,9 @@ def scientific_source_contract(sources, baseline_evidence, adapter_evidence, pru
             "original_source_files": len(baseline), "unchanged_source_files": sum(current.get(path) == value for path, value in baseline.items()),
             "reviewed_adapter_files": sorted(changes), "baseline_sha256": baseline_evidence.get("sha256"),
             "engineering_manifest_sha256": adapter_evidence.get("sha256"),
+            "module_version_files": sorted(MODULE_VERSION_REVIEW),
+            "performance_review_files": sorted(PERFORMANCE_REVIEW),
+            "pre_optimization_engine_sha256": PRE_OPTIMIZATION_ENGINE_SHA256,
             "production_engineering_files": sorted(pruning_changes),
             "production_engineering_manifest_sha256": (pruning_evidence or {}).get("sha256")}
 
@@ -400,6 +452,27 @@ def glass_runtime_contract(library):
             "passed": static_passed and load_result.get("exit_code") == 0}
 
 
+def unexpected_product_names(app_root):
+    """Limit obsolete UI names to migration, identity and report readers."""
+    exceptions = {
+        "paths.py": ("APPLICATION_ID =", "LEGACY_DATA_NAME =", "LEGACY_CONFIG_NAME =", "protected ="),
+        "lifecycle.py": ("BUNDLE_ID =",),
+        "fluorescence_report.py": ("ENGINE_NAME =", "_ENGINE_HEADINGS ="),
+    }
+    problems = []
+    for relative in sorted(APP_FILES):
+        path = app_root / relative
+        if not path.is_file() or path.suffix not in (".qml", ".py", ".json", ".html"):
+            continue
+        for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith(exceptions.get(relative, ())):
+                continue
+            if any(name in line.lower() for name in ("project leap prototype", "prototype d",
+                    "org.projectleap.prototype", "project leap 2d", "ihc_2d_analysis_report")):
+                problems.append(f"{relative}:{line_no}")
+    return problems
+
+
 def verify(app, build_report, output, packages=None, expected_build=None):
     settings = load_settings()
     application = settings["application"]
@@ -432,6 +505,7 @@ def verify(app, build_report, output, packages=None, expected_build=None):
     qml_root = resources / "PySide6/Qt/qml"
     actual_qml_modules = {path.parent.relative_to(qml_root).as_posix() for path in qml_root.rglob("qmldir")}
     qml_modules_match = actual_qml_modules == QML_MODULES
+    name_issues = unexpected_product_names(resources / "app/leap_desktop")
     expected_app_sources = {"app/leap_desktop/" + name for name in APP_FILES}
     allowlist_match = set(report["source_manifest"]) == expected_app_sources
     release_configuration = json.loads((resources / "app/leap_desktop/release-config.json").read_text())
@@ -503,7 +577,7 @@ def verify(app, build_report, output, packages=None, expected_build=None):
               "bundle_identifier": plist.get("CFBundleIdentifier"),
               "minimum_macos": plist.get("LSMinimumSystemVersion"),
               "source_files_verified": len(report["source_manifest"]), "source_mismatches": mismatches,
-              "unexpected_source_files": unexpected_sources,
+              "unexpected_source_files": unexpected_sources, "unexpected_product_names": name_issues,
               "notice_files_verified": len(report.get("notice_manifest", {})), "notice_mismatches": notice_mismatches,
               "notice_sources_match": notice_sources_match, "component_licenses_present": component_licenses_present,
               "scientific_runtime_validation_passed": runtime_validation_passed,
@@ -523,7 +597,7 @@ def verify(app, build_report, output, packages=None, expected_build=None):
               "archive_set_matches": archive_set_matches, "counting_native_inputs_match": counting_native_inputs_match,
               "packages": package_results}
     result["passed"] = bool(not mismatches and not unexpected_sources and not notice_mismatches and not external_links and not forbidden
-                            and allowlist_match and qml_modules_match and not forbidden_ui_components
+                            and allowlist_match and not name_issues and qml_modules_match and not forbidden_ui_components
                             and configuration_contract["production_configuration_valid"] and production_entry_point
                             and configuration_contract["sparkle_configuration_valid"] and release_settings_provenance_valid
                             and result["app_version"] == report["version"] == application["version"]
@@ -556,10 +630,10 @@ def verify(app, build_report, output, packages=None, expected_build=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path)
-    parser.add_argument("--build-report", type=Path, default=ROOT / "build/release-1.0.0/build-report.json")
+    parser.add_argument("--build-report", type=Path, default=ROOT / "build/release-1.0.1/build-report.json")
     parser.add_argument("--expected-build", help="Require this exact positive build number; use 1 for the first public release")
     parser.add_argument("--packages", type=Path, help="Explicit offline package directory; defaults to app sibling")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/release-1.0.0/bundle-verification.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/release-1.0.1/bundle-verification.json")
     args = parser.parse_args()
     if args.expected_build is not None and (not args.expected_build.isascii()
             or not args.expected_build.isdecimal() or int(args.expected_build) < 1):

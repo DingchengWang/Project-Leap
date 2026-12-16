@@ -385,6 +385,28 @@ class ControllerContractTests(unittest.TestCase):
         self.controller._load_jobs()
         return run, record
 
+    def test_new_fluorescence_job_uses_descriptive_report_in_result_and_history(self):
+        run, record = self._saved_running_job("analysis")
+        record.update(module_id="project-leap-2d", app_version="1.0.1")
+        paths.write_json(run / "job.json", record)
+        self.controller._load_jobs()
+        folder = run / "workspace/Result"
+        folder.mkdir(parents=True)
+        engine_report = folder / "IHC_2D_Analysis_Report.txt"
+        engine_report.write_text("PROJECT LEAP 2D ANALYSIS REPORT\n===============================\n\nFinal ROI Count: 12\n")
+        paths.write_json(run / "outcome.json", {
+            "module_id": "project-leap-2d", "run_id": run.name, "status": "completed",
+            "results_dir": str(folder), "artifacts": {"report": str(engine_report)}})
+        with patch.object(self.controller, "_matches_process", return_value=False):
+            self.controller._recover_live_job()
+        updated = json.loads((run / "job.json").read_text())
+        expected = folder / "Astrocyte Fluorescence Intensity Report.txt"
+        self.assertEqual(updated["status"], "completed")
+        self.assertEqual(updated["outcome"]["artifacts"]["report"], str(expected))
+        self.assertIn(expected.name, [item["name"] for item in self.controller.resultInfo["artifacts"]])
+        self.assertTrue(expected.read_text().startswith("Astrocyte Fluorescence Intensity Report\n"))
+        self.assertFalse(engine_report.exists())
+
     def test_reconnect_live_analysis_then_load_committed_outcome(self):
         run, record = self._saved_running_job("analysis")
         try:

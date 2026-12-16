@@ -44,7 +44,7 @@ ApplicationWindow {
     readonly property bool moduleReady: backend.componentInfo.status === "ready"
     readonly property bool waitingReview: backend.status === "waiting_review" || backend.status === "review_ready"
     readonly property bool working: backend.activeModuleBusy
-    readonly property bool editable: !backend.parametersLocked && !backend.maintenanceBusy
+    readonly property bool editable: !backend.parametersLocked && !backend.maintenanceBusy && !backend.restartCountdownActive
     readonly property bool wide: contentArea.width >= 810
     readonly property bool statusFirst: !window.wide && (backend.activeModuleBusy || ["failed", "completed", "cancelled", "rejected", "blocked", "interrupted"].indexOf(backend.status) >= 0)
     readonly property bool needsSeriesSelection: backend.imageInfo.series_count > 1 && !(backend.imageInfo.selected_series >= 0)
@@ -78,6 +78,10 @@ ApplicationWindow {
     Connections {
         target: backend
         function onChanged() { window.retainExistingJobSelections() }
+        function onCountingReviewStorageConfirmationRequested(jobId) {
+            releaseDialog.plan = backend.countingReviewStoragePlan
+            if (releaseDialog.plan.job_id === jobId) releaseDialog.open()
+        }
         function onDeleteConfirmationRequested(count) {
             deleteJobsDialog.jobCount = count
             skipDeleteConfirmation.checked = false
@@ -85,10 +89,11 @@ ApplicationWindow {
         }
     }
 
-    function sourcePreviewLabel() {
+    function sourcePreviewLabel(currentDisplay) {
         var info = backend.imageInfo
         var channel = info.preview_channel_index >= 0 ? qsTr("通道%1").arg(info.preview_channel_index + 1) : qsTr("通道未标记")
         var layer = info.preview_z_index >= 0 ? qsTr("Z层%1").arg(info.preview_z_index + 1) : qsTr("Z层未标记")
+        if (currentDisplay) return qsTr("当前显示预览：%1 • %2").arg(channel).arg(layer)
         return qsTr("%1 · %2 · 显示预览").arg(channel).arg(layer)
     }
     function jobTime(value) { return Qt.formatDateTime(new Date(value), "yyyy-MM-dd hh:mm") }
@@ -121,21 +126,145 @@ ApplicationWindow {
     }
 
     onClosing: function(close) {
-        if (backend.busy || backend.maintenanceBusy) {
+        if (backend.restartCountdownActive) {
+            close.accepted = false
+        } else if (backend.busy || backend.maintenanceBusy) {
             close.accepted = false
             backend.requestQuit()
         }
     }
-    Shortcut { objectName: "quitShortcut"; context: Qt.ApplicationShortcut; sequences: [StandardKey.Quit]; onActivated: backend.requestQuit() }
-    Shortcut { sequences: [StandardKey.Open]; enabled: window.editable && !backend.busy; onActivated: backend.chooseImage() }
-    Shortcut { sequence: "Ctrl+1"; onActivated: backend.setPage("analysis") }
-    Shortcut { sequence: "Ctrl+2"; onActivated: backend.setPage("jobs") }
-    Shortcut { sequence: "Ctrl+3"; onActivated: backend.setPage("maintenance") }
-    Shortcut { sequence: "Ctrl+4"; onActivated: backend.setPage("settings") }
+    Shortcut { objectName: "quitShortcut"; context: Qt.ApplicationShortcut; sequences: [StandardKey.Quit]; enabled: !backend.restartCountdownActive; onActivated: backend.requestQuit() }
+    Shortcut { objectName: "openImageShortcut"; sequences: [StandardKey.Open]; enabled: window.editable && !backend.busy; onActivated: backend.chooseImage() }
+    Shortcut { objectName: "analysisPageShortcut"; sequence: "Ctrl+1"; enabled: !backend.restartCountdownActive; onActivated: backend.setPage("analysis") }
+    Shortcut { objectName: "jobsPageShortcut"; sequence: "Ctrl+2"; enabled: !backend.restartCountdownActive; onActivated: backend.setPage("jobs") }
+    Shortcut { objectName: "maintenancePageShortcut"; sequence: "Ctrl+3"; enabled: !backend.restartCountdownActive; onActivated: backend.setPage("maintenance") }
+    Shortcut { objectName: "settingsPageShortcut"; sequence: "Ctrl+4"; enabled: !backend.restartCountdownActive; onActivated: backend.setPage("settings") }
+
+    // A nonactivating transient window stays above native WindowContainer views
+    // without a modal overlay, focus change, or movement of the existing layout.
+    Window {
+        id: restartPillWindow
+        objectName: "restartCountdownWindow"
+        transientParent: window
+        flags: Qt.ToolTip | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+        modality: Qt.NonModal
+        color: "transparent"
+        width: 256
+        height: 42
+        x: window.x + Math.round((window.width - width) / 2)
+        y: window.y + 12
+        visible: backend.restartCountdownActive && window.visible && window.visibility !== Window.Minimized
+        readonly property string currentToken: backend.restartCountdownToken
+        property string presentedToken: ""
+        property bool acknowledged: false
+        readonly property string messageTemplate: qsTr("将在 %1 秒后重启…")
+        readonly property string message: messageTemplate.arg(backend.restartCountdown)
+        function prepareFrame() {
+            presentedToken = currentToken
+            acknowledged = false
+            requestUpdate()
+        }
+        onVisibleChanged: {
+            if (visible) prepareFrame()
+            else { presentedToken = ""; acknowledged = false }
+        }
+        onCurrentTokenChanged: {
+            if (visible) prepareFrame()
+            if (currentToken.length > 0) {
+                var token = currentToken
+                Qt.callLater(function() {
+                    if (restartPillWindow.currentToken !== token || !backend.restartCountdownActive) return
+                    if (!window.visible || window.visibility === Window.Minimized) {
+                        window.showNormal()
+                        window.raise()
+                        window.requestActivate()
+                    }
+                })
+            }
+        }
+        onFrameSwapped: {
+            if (visible && !acknowledged && presentedToken.length > 0) {
+                var token = presentedToken
+                acknowledged = true
+                // Run Python/Qt slots on the GUI event loop, never the renderer.
+                Qt.callLater(function() {
+                    if (restartPillWindow.visible && restartPillWindow.presentedToken === token
+                            && restartPillWindow.currentToken === token)
+                        backend.acknowledgeRestartCountdown(token)
+                })
+            }
+        }
+        Rectangle {
+            id: restartPill
+            objectName: "restartCountdownPill"
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: height / 2
+            color: UI.Theme.surface
+            border.width: 1
+            border.color: UI.Theme.border
+            Accessible.role: Accessible.StaticText
+            Accessible.name: restartPillWindow.message
+            Row {
+                anchors.centerIn: parent
+                spacing: 0
+                Text {
+                    objectName: "restartCountdownPrefix"
+                    text: restartPillWindow.messageTemplate.split("%1")[0]
+                    color: UI.Theme.text
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                    Accessible.ignored: true
+                }
+                Text {
+                    id: restartDigit
+                    objectName: "restartCountdownDigit"
+                    width: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    text: String(backend.restartCountdown)
+                    color: UI.Theme.text
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    Accessible.ignored: true
+                    transform: Translate { id: digitShift; y: 0 }
+                    onTextChanged: {
+                        if (restartPillWindow.visible && backend.restartCountdown > 0 && !UI.Theme.reducedMotion)
+                            digitTransition.restart()
+                    }
+                    ParallelAnimation {
+                        id: digitTransition
+                        objectName: "restartCountdownDigitTransition"
+                        NumberAnimation { target: restartDigit; property: "opacity"; from: 0.45; to: 1; duration: 140 }
+                        NumberAnimation { target: digitShift; property: "y"; from: 2; to: 0; duration: 140; easing.type: Easing.OutCubic }
+                    }
+                    Connections {
+                        target: UI.Theme
+                        function onReducedMotionChanged() {
+                            if (UI.Theme.reducedMotion) {
+                                digitTransition.stop()
+                                restartDigit.opacity = 1
+                                digitShift.y = 0
+                            }
+                        }
+                    }
+                }
+                Text {
+                    objectName: "restartCountdownSuffix"
+                    text: restartPillWindow.messageTemplate.split("%1")[1] || ""
+                    color: UI.Theme.text
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                    Accessible.ignored: true
+                }
+            }
+        }
+    }
 
     RowLayout {
+        objectName: "workspaceLayout"
         anchors.fill: parent
         spacing: 0
+        enabled: !backend.restartCountdownActive
 
         Item {
             objectName: "sidebar"
@@ -465,6 +594,7 @@ ApplicationWindow {
                             model: backend.installedModules.concat(backend.availableModules)
                             delegate: UI.Surface {
                                 id: moduleCard
+                                readonly property bool maintenanceActive: backend.maintenanceBusy && backend.maintenanceModuleId === modelData.id
                                 required property var modelData
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 30
@@ -483,11 +613,11 @@ ApplicationWindow {
                                 }
                                 Rectangle { Layout.fillWidth: true; height: 1; color: UI.Theme.border }
                                 Text { visible: !!moduleCard.modelData.message; text: moduleCard.modelData.message || ""; color: moduleCard.modelData.hasError ? UI.Theme.error : UI.Theme.textSecondary; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                                UI.ActivityBar { active: backend.maintenanceBusy; Layout.fillWidth: true; progress: backend.maintenanceProgress }
+                                UI.ActivityBar { objectName: "maintenanceProgress_" + moduleCard.modelData.id; active: moduleCard.maintenanceActive; Layout.fillWidth: true; progress: backend.maintenanceProgress }
                                 Flow {
                                     Layout.fillWidth: true
                                     spacing: 10
-                                    UI.ActionButton { objectName: "installModule_" + moduleCard.modelData.id; text: backend.maintenanceBusy ? qsTr("正在维护…") : moduleCard.modelData.installed ? (moduleCard.modelData.status === "ready" ? qsTr("模块已就绪") : qsTr("已安装")) : qsTr("安装分析模块"); symbol: moduleCard.modelData.status === "ready" ? "check" : "import"; kind: moduleCard.modelData.installed ? "secondary" : "primary"; enabled: !moduleCard.modelData.installed && window.editable; onClicked: backend.installModule(moduleCard.modelData.id) }
+                                    UI.ActionButton { objectName: "installModule_" + moduleCard.modelData.id; text: moduleCard.maintenanceActive ? qsTr("正在维护…") : moduleCard.modelData.installed ? (moduleCard.modelData.status === "ready" ? qsTr("模块已就绪") : qsTr("已安装")) : qsTr("安装分析模块"); symbol: moduleCard.modelData.status === "ready" ? "check" : "import"; kind: moduleCard.modelData.installed ? "secondary" : "primary"; enabled: !moduleCard.modelData.installed && window.editable; onClicked: backend.installModule(moduleCard.modelData.id) }
                                     UI.ActionButton { objectName: "repairModule_" + moduleCard.modelData.id; text: qsTr("检查并修复"); symbol: "refresh"; enabled: window.editable && moduleCard.modelData.installed; onClicked: backend.repairModule(moduleCard.modelData.id) }
                                     UI.ActionButton { objectName: "removeModule_" + moduleCard.modelData.id; text: qsTr("删除模块"); kind: "danger"; enabled: window.editable && moduleCard.modelData.installed; onClicked: backend.removeModule(moduleCard.modelData.id) }
                                 }
@@ -527,10 +657,10 @@ ApplicationWindow {
                                     objectName: "languageChoice"
                                     enabled: backend.languageEditable
                                     Layout.preferredWidth: 170
-                                    model: ["English", "中文"]
-                                    currentIndex: backend.language === "zh" ? 1 : 0
+                                    model: ["English", "Español", "中文"]
+                                    currentIndex: ["en", "es", "zh"].indexOf(backend.language)
                                     Accessible.name: qsTr("界面语言")
-                                    onActivated: backend.setLanguage(currentIndex === 1 ? "zh" : "en")
+                                    onActivated: backend.setLanguage(["en", "es", "zh"][currentIndex])
                                 }
                             }
                             Rectangle { Layout.fillWidth: true; height: 1; color: UI.Theme.border }
@@ -661,6 +791,80 @@ ApplicationWindow {
         popupType: Popup.Window
         standardButtons: Dialog.Ok
         contentItem: Label { text: qsTr("当前每次分析一张多通道 TIFF，请一次拖入一个文件。"); wrapMode: Text.WordWrap; color: UI.Theme.textSecondary; font.pixelSize: 13; padding: 12 }
+    }
+    Dialog {
+        id: releaseDialog
+        objectName: "releaseReviewImagesDialog"
+        property var plan: ({})
+        title: qsTr("删除会话图像？")
+        header: Label {
+            text: releaseDialog.title
+            color: UI.Theme.text
+            font.pixelSize: 17
+            font.weight: Font.DemiBold
+            leftPadding: 12
+            topPadding: 14
+        }
+        anchors.centerIn: parent
+        width: Math.min(window.width - 60, 494)
+        modal: true
+        popupType: Popup.Window
+        closePolicy: Popup.CloseOnEscape
+        contentItem: ColumnLayout {
+            spacing: 14
+            Text {
+                text: releaseDialog.plan.name || ""
+                textFormat: Text.PlainText
+                font.weight: Font.DemiBold
+                font.pixelSize: 14
+                color: UI.Theme.text
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+            }
+            Text {
+                text: qsTr("将永久删除此任务的审核图像和三维分割标签。删除后，所有已保存版本都将无法重新打开或继续审核，也无法再查看原有分割掩膜。")
+                color: UI.Theme.text
+                font.pixelSize: 13
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                text: qsTr("原始 TIFF、已确认计数、CSV、叠加图和会话记录均会保留。")
+                color: UI.Theme.textSecondary
+                font.pixelSize: 13
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                objectName: "reviewStorageEstimate"
+                text: qsTr("预计减少占用 %1").arg(releaseDialog.plan.sizeLabel || "")
+                color: UI.Theme.text
+                font.pixelSize: 13
+                font.weight: Font.Medium
+                Layout.fillWidth: true
+            }
+        }
+        footer: RowLayout {
+            spacing: 10
+            Item { Layout.fillWidth: true }
+            UI.ActionButton {
+                objectName: "cancelReleaseReviewImages"
+                text: qsTr("取消")
+                Layout.bottomMargin: 16
+                onClicked: releaseDialog.reject()
+            }
+            UI.ActionButton {
+                objectName: "confirmReleaseReviewImages"
+                Layout.bottomMargin: 16
+                Layout.rightMargin: 16
+                text: qsTr("永久删除")
+                kind: "danger"
+                enabled: window.jobDeletionEnabled && !backend.updatesBusy
+                onClicked: releaseDialog.accept()
+            }
+        }
+        onAccepted: backend.confirmCountingReviewStorageRelease(plan.job_id)
+        onRejected: backend.cancelCountingReviewStorageRelease(plan.job_id)
     }
     Dialog {
         id: deleteJobsDialog

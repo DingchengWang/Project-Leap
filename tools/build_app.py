@@ -19,11 +19,10 @@ from release_support import load_settings, component_configuration, sparkle_conf
 
 ROOT = Path(__file__).resolve().parents[1]
 DELIVERY_NAME = "Project Leap"
-DMG_FILENAME = "Project Leap V1.0.0.dmg"
 PROTOTYPE_ROOT = ROOT / "artifacts/prototype-d"
 REFINEMENT_BASELINE_ROOT = ROOT / "artifacts/project-leap-final-refinement/baseline"
 RELEASE_ROOT = ROOT / "artifacts/release-1.0.0"
-RELEASE_OUTPUT_ROOT = ROOT / "build/release-1.0.0"
+RELEASE_OUTPUT_ROOT = ROOT / "build/release-1.0.1"
 PRUNING_MANIFEST = RELEASE_ROOT / "engineering-pruning.json"
 SCIENCE_BASELINE_ROOT = ROOT / "artifacts/prototype-c/baseline"
 
@@ -208,10 +207,11 @@ def main():
     settings = validate_release_configuration()
     application = settings["application"]
     main_only_dmg_filename = application["archive_filename"]
+    dmg_filename = f"Project Leap V{application['version']}.dmg"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", default=DELIVERY_NAME, choices=[DELIVERY_NAME])
     parser.add_argument("--version", default=application["version"], choices=[application["version"]])
-    parser.add_argument("--build-number", default=str(application["first_public_build"]))
+    parser.add_argument("--build-number", default="7")
     parser.add_argument("--identity", default="-", help="codesign identity; '-' means local ad hoc signing")
     parser.add_argument("--output", type=Path, default=RELEASE_OUTPUT_ROOT)
     parser.add_argument("--packages", type=Path, default=DEFAULT_PACKAGE_ROOT)
@@ -234,7 +234,7 @@ def main():
     ui_python = ROOT / "runtime/ui-env/bin/python"
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    for filename in ["build-report.json"] + ([DELIVERY_NAME + ".zip"] if args.zip else []) + ([DMG_FILENAME] if args.dmg else []) + ([main_only_dmg_filename] if args.main_only_dmg else []):
+    for filename in ["build-report.json"] + ([DELIVERY_NAME + ".zip"] if args.zip else []) + ([dmg_filename] if args.dmg else []) + ([main_only_dmg_filename] if args.main_only_dmg else []):
         if (output / filename).exists():
             raise FileExistsError("Choose a new output directory to preserve the prior build: " + filename)
     staging = Path(tempfile.mkdtemp(prefix="ProjectLeap-build-", dir="/private/tmp"))
@@ -314,7 +314,7 @@ def main():
         stage.mkdir()
         run(["/bin/cp", "-cR", delivery, stage / delivery.name])
         (stage / "Applications").symlink_to("/Applications")
-        dmg_path = output / DMG_FILENAME
+        dmg_path = output / dmg_filename
         run(["/usr/bin/hdiutil", "create", "-volname", DELIVERY_NAME, "-srcfolder", stage,
              "-format", "UDZO", "-imagekey", "zlib-level=1", dmg_path])
         report["dmg"] = {"path": str(dmg_path), "sha256": digest(dmg_path), "bytes": dmg_path.stat().st_size}

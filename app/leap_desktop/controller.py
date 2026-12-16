@@ -141,6 +141,7 @@ class Controller(QObject):
     changed = Signal()
     jobsChanged = Signal()
     deleteConfirmationRequested = Signal(int)
+    countingReviewStorageConfirmationRequested = Signal(str)
     appearanceModeChanged = Signal(str)
     logChanged = Signal()
     logAppended = Signal(str)
@@ -199,6 +200,8 @@ class Controller(QObject):
         self._storage_usage = {}
         self._storage_refresh_pending = False
         self._pending_delete_ids = []
+        self._pending_review_storage_plan = {}
+        self._review_storage_operation_id = ""
         self._pending_cleanup_ids = set()
         self._closing = False
         self._component_info = {"status": "checking", "message": "正在读取组件状态。"}
@@ -224,6 +227,7 @@ class Controller(QObject):
         self._inspect_buffer = ""
         self._pending_image = None
         self._pending_image_module_id = None
+        self._color_target = None
         self._run_dir = None
         self._job = None
         self._event_offset = 0
@@ -244,6 +248,15 @@ class Controller(QObject):
         self._update_plan = None
         self._update_check_thread = None
         self._update_check_result = None
+        self._restart_countdown = 0
+        self._restart_native_token = ""
+        self._restart_display_token = ""
+        self._restart_deadline = None
+        self._restart_attempted_tokens = set()
+        self._update_restart_authorized = False
+        self._restart_timer = QTimer(self)
+        self._restart_timer.setInterval(100)
+        self._restart_timer.timeout.connect(self._poll_updates)
         from .counting import CountingEditor
         self._counting = CountingEditor(parent=self, locale=self.locale)
         self._counting.confirmed.connect(self._counting_confirmed)
@@ -295,7 +308,7 @@ class Controller(QObject):
     countCalibrationReady = Property(bool, lambda self: bool(self._active_session.image_info.get("path"))
                                      and self._active_session.series_index is not None
                                      and not self._count_input_error(), notify=changed)
-    countInputError = Property(str, lambda self: self._count_input_error(), notify=changed)
+    countInputError = Property(str, lambda self: self.locale.translate(self._count_input_error()), notify=changed)
     markerSourceIndices = Property("QVariantList", lambda self: self._marker_source_indices(self._active_session), notify=changed)
     measurementMarker = Property(str, lambda self: self._measurement_marker(self._active_session), notify=changed)
     jobs = Property("QVariantList", lambda self: [self._localized_item(item) for item in self._jobs], notify=changed)
@@ -315,14 +328,20 @@ class Controller(QObject):
     appVersion = Property(str, lambda self: self._app_version, constant=True)
     dataLocation = Property(str, lambda self: str(self.paths.home), constant=True)
     maintenanceBusy = Property(bool, lambda self: self._maintenance_busy, notify=changed)
+    maintenanceModuleId = Property(str, lambda self: (self._maintenance_module_id or "") if self._maintenance_busy else "", notify=changed)
     maintenanceProgress = Property(float, lambda self: self._maintenance_progress, notify=changed)
     maintenanceMessage = Property(str, lambda self: self.locale.translate(self._maintenance_message), notify=changed)
     maintenanceMessageKind = Property(str, lambda self: self._maintenance_message_kind, notify=changed)
     updatesBusy = Property(bool, lambda self: bool(self._updates_phase), notify=changed)
+    restartCountdown = Property(int, lambda self: self._restart_countdown, notify=changed)
+    restartCountdownActive = Property(bool, lambda self: self._restart_countdown > 0, notify=changed)
+    restartCountdownToken = Property(str, lambda self: self._restart_display_token, notify=changed)
     updateStatusMessage = Property(str, lambda self: self.locale.translate(self._update_status), notify=changed)
     appearanceMode = Property(str, lambda self: self.locale.preference("appearance", "system"), notify=changed)
     storageUsageBusy = Property(bool, lambda self: self._maintenance_busy and self._maintenance_operation == "storage", notify=changed)
-    canDeleteJobs = Property(bool, lambda self: not (self._busy or self._maintenance_busy or self._counting.busy), notify=changed)
+    canDeleteJobs = Property(bool, lambda self: not (self._busy or self._maintenance_busy or self._counting.busy
+                                                   or self.restartCountdownActive or self._update_restart_authorized), notify=changed)
+    countingReviewStoragePlan = Property("QVariantMap", lambda self: dict(self._pending_review_storage_plan), notify=changed)
 
     @Slot(str)
     def setAppearanceMode(self, mode):
@@ -387,15 +406,21 @@ class Controller(QObject):
     def _localized_details(self, details):
         value = dict(details)
         value["stage"] = self.locale.translate(value.get("stage", ""))
-        value["rows"] = [{**row, "label": self.locale.translate(row["label"]),
-                          "value": (self.locale.translate(row["value"])
-                                    if row["label"] in ("计时解释", "准备阶段计时") else row["value"])}
+        value["rows"] = [{**row, "label": self._detail_label(row["label"]),
+                          "value": self._detail_value(row["label"], row["value"])}
                          for row in value.get("rows", [])]
         value["timings"] = [{**item, "label": self.locale.translate(item["label"])}
                             for item in value.get("timings", [])]
         value["summarySections"] = [{"title": self.locale.translate(section["title"]),
-            "rows": [{"label": self._detail_label(row["label"]), "value": self.locale.translate(row["value"])}
+            "rows": [{"label": self._detail_label(row["label"]), "value": self._detail_value(row["label"], row["value"])}
                      for row in section["rows"]]} for section in value.get("summarySections", [])]
+        return value
+
+    def _detail_value(self, label, value):
+        # Values are scientific/user data unless this field explicitly contains
+        # application status prose. A sample or custom marker named "设置" is data.
+        if label in {"任务状态", "计时解释", "准备阶段计时", "结束原因", "重要提示", "任务错误", "Fiji 审核状态"}:
+            return "\n".join(self.locale.translate(line) for line in value.split("\n")) if isinstance(value, str) else value
         return value
 
     def _active_run_details(self):
@@ -520,7 +545,8 @@ class Controller(QObject):
                 "progress": session.progress, "fijiAvailable": bool(session.fiji_pid)}
 
     def _parameters_locked(self):
-        return bool(self._maintenance_busy or self._active_module_busy()
+        return bool(self.restartCountdownActive or self._update_restart_authorized
+                    or self._maintenance_busy or self._active_module_busy()
                     or self._active_session.status == "waiting_review"
                     or (self._active_module_id == "cell-counting"
                         and (self._counting.busy or self._counting.dirty)))
@@ -531,31 +557,34 @@ class Controller(QObject):
             return ""
         z_count = session.image_info.get("z_count")
         if type(z_count) is not int or z_count < 1:
-            return self.locale.translate("图像层数缺失，无法确认计数维度。")
+            return "图像层数缺失，无法确认计数维度。"
         sizes = {key.lower(): value for key, value in (session.image_info.get("physical_size_um") or {}).items()}
         axes = "xy" if z_count == 1 else "xyz"
         missing = [axis.upper() for axis in axes if isinstance(sizes.get(axis), bool)
                    or not isinstance(sizes.get(axis), (int, float))
                    or not math.isfinite(sizes[axis]) or sizes[axis] <= 0]
         if missing:
-            return self.locale.translate("缺少有效的微米标定：") + ", ".join(missing)
+            return "缺少有效的微米标定：" + ", ".join(missing)
         if z_count > 1 and not math.isclose(sizes["x"], sizes["y"], rel_tol=1e-3):
-            return self.locale.translate("当前三维计数需要方形 XY 像素；原始 X/Y 标定不一致。")
+            return "当前三维计数需要方形 XY 像素；原始 X/Y 标定不一致。"
         return ""
+
+    @staticmethod
+    def _storage_label(size):
+        unit = "B"
+        amount = float(size)
+        for candidate in ("KiB", "MiB", "GiB", "TiB"):
+            if amount < 1024:
+                break
+            amount /= 1024
+            unit = candidate
+        return f"{amount:.1f} {unit}" if unit != "B" else f"{int(amount)} B"
 
     def _localized_item(self, item):
         value = dict(item)
         if "id" in value and value["id"] in self._storage_usage:
-            size = self._storage_usage[value["id"]]
-            unit = "B"
-            amount = float(size)
-            for candidate in ("KiB", "MiB", "GiB", "TiB"):
-                if amount < 1024:
-                    break
-                amount /= 1024
-                unit = candidate
-            value["storageLabel"] = f"{amount:.1f} {unit}" if unit != "B" else f"{int(amount)} B"
-        for key in ("stage", "message", "durability_warning"):
+            value["storageLabel"] = self._storage_label(self._storage_usage[value["id"]])
+        for key in ("stage", "message", "durability_warning", "reviewStorageMessage"):
             if key in value and isinstance(value[key], str):
                 value[key] = self.locale.translate(value[key])
         return value
@@ -629,7 +658,8 @@ class Controller(QObject):
 
     @Slot(str)
     def selectModule(self, identifier):
-        if identifier not in self._module_states or not self._module_states[identifier].get("installed"):
+        if (self.restartCountdownActive or self._update_restart_authorized
+                or identifier not in self._module_states or not self._module_states[identifier].get("installed")):
             return
         self._activate_module(identifier)
         self._page = "analysis"
@@ -664,10 +694,16 @@ class Controller(QObject):
         if path.is_file():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
+    @Property(bool, notify=changed)
+    def canRemoveImportedImage(self):
+        session = self._active_session
+        return (not self._parameters_locked() and not session.job
+                and session.status in ("idle", "ready", "failed", "cancelled"))
+
     @Slot()
     def clearImportedImage(self):
         """Discard only the current module's unstarted preparation."""
-        if self._parameters_locked() or self._status not in ("idle", "ready", "failed", "cancelled") or self._job:
+        if not self.canRemoveImportedImage:
             return
         self._remove_input_preview(self._session)
         self._image_info, self._channel_roles = {}, []
@@ -803,7 +839,7 @@ class Controller(QObject):
                     break
         except OSError as exc:
             with self._in_session(session.module_id):
-                self._append_log(self._detail_line("运行记录", self.locale.translate("运行详情摘要未能保存：") + str(exc)), observe=False)
+                self._append_log(self._detail_line("运行记录", self.locale.translate("运行详情摘要未能保存：" + str(exc))), observe=False)
 
     def _reset_log(self, text=""):
         self._log_text = text[-120000:]
@@ -844,6 +880,8 @@ class Controller(QObject):
 
     @Slot(str)
     def setPage(self, page):
+        if self.restartCountdownActive or self._update_restart_authorized:
+            return
         if page in ("analysis", "jobs", "maintenance", "settings"):
             if page == "maintenance" and self._page != page and not self._maintenance_busy:
                 for identifier, (message, previous_message) in self._module_success_messages.items():
@@ -952,6 +990,8 @@ class Controller(QObject):
         for saved in self._jobs:
             run = self.paths.runs / saved["id"]
             record = json.loads((run / "job.json").read_text())
+            if record.get("module_id") == "cell-counting" and self._counting_review_storage(record)["state"] != "available":
+                continue
             if record.get("status") not in ("running", "importing", "waiting_review", "cancelling"):
                 continue
             if record.get("module_id") == "cell-counting" and record.get("status") == "waiting_review":
@@ -1020,7 +1060,7 @@ class Controller(QObject):
             return
         if self._active_module_id == "cell-counting":
             if not self._counting.close():
-                self._message = self._counting.message
+                self._message = self._counting.raw_message
                 self.changed.emit()
                 return
         self._remove_input_preview(self._session)
@@ -1220,6 +1260,52 @@ class Controller(QObject):
             self._image_info["support_marker"] = ""
         self.changed.emit()
 
+    def _can_pick_color(self, index):
+        session = self._active_session
+        return (self._active_module_id == "cell-counting" and self._page == "analysis"
+                and not self._closing and self.canRemoveImportedImage and not self._counting.available
+                and bool(session.image_info.get("path")) and 0 <= index < len(session.channel_roles))
+
+    @Slot(int, result=str)
+    def beginCountChannelColor(self, index):
+        # The macOS panel is shared. A late response must never target a new image.
+        self._color_target = None
+        if not self._can_pick_color(index):
+            return ""
+        session = self._active_session
+        token = uuid.uuid4().hex
+        self._color_target = (token, index, session, session.image_info,
+                              session.series_index, session.time_index)
+        return token
+
+    @Slot(str, result=bool)
+    def isCountChannelColorCurrent(self, token):
+        if not self._color_target or token != self._color_target[0]:
+            return False
+        _, index, session, info, series, time_index = self._color_target
+        if (session is self._active_session and session.image_info is info
+                and series == session.series_index and time_index == session.time_index
+                and self._can_pick_color(index)):
+            return True
+        self._color_target = None
+        return False
+
+    @Slot(str)
+    def cancelCountChannelColor(self, token):
+        if self._color_target and token == self._color_target[0]:
+            self._color_target = None
+
+    @Slot(str, str, result=bool)
+    def applyCountChannelColor(self, token, color):
+        if not self.isCountChannelColorCurrent(token):
+            return False
+        index = self._color_target[1]
+        self._color_target = None
+        if len(color) != 7 or not color.startswith("#") or not QColor(color).isValid():
+            return False
+        self.setCountChannelColor(index, color)
+        return True
+
     @Slot(int, str)
     def setCountChannelColor(self, index, color):
         if (self._parameters_locked() or self._active_module_id != "cell-counting"
@@ -1399,7 +1485,7 @@ class Controller(QObject):
             self.changed.emit()
             return
         if not self._counting.close():
-            self._message = self._counting.message
+            self._message = self._counting.raw_message
             self.changed.emit()
             return
         self._job, self._run_dir = None, None
@@ -1588,6 +1674,15 @@ class Controller(QObject):
                 if not path.is_file():
                     raise RuntimeError("分析进程已结束，但没有完整的任务结束记录。输入与已保存结果保持保留。")
                 outcome = json.loads(path.read_text())
+                if (self._job.get("module_id") == "project-leap-2d"
+                        and self._job.get("app_version") == self._app_version
+                        and outcome.get("status") == "completed"):
+                    from .fluorescence_report import finalize_report
+                    try:
+                        finalize_report(self.paths, self._run_dir, outcome)
+                    except (OSError, ValueError) as exc:
+                        # A naming failure cannot invalidate the engine's committed results.
+                        self._notice("报告名称未能更新，已保存的结果仍可查看。" + " " + str(exc), "error")
                 self._job["outcome"] = outcome
                 self._job["results_dir"] = outcome.get("results_dir") or ""
                 status = outcome["status"]
@@ -1844,10 +1939,15 @@ class Controller(QObject):
                 "artifacts": artifacts, "images": [item for item in artifacts if item["kind"] == "png"],
                 "message": job.get("message", "")}
         if job.get("module_id") == "cell-counting":
+            review_storage = self._counting_review_storage(job)
             result.update(count=job.get("count", job.get("auto_count", 0)), auto_count=job.get("auto_count", 0),
                           analysis_path=job.get("analysis_path", ""), revision=job.get("revision", 0),
-                          confirmed=job.get("status") == "completed")
-            if not result["images"] and job.get("analysis_path"):
+                          confirmed=job.get("status") == "completed",
+                          reviewStorageState=review_storage["state"],
+                          reviewStorageMessage=review_storage.get("message", ""),
+                          canResumeCounting=bool(job.get("analysis_path")) and review_storage["state"] == "available",
+                          canReleaseReviewStorage=job.get("status") == "completed" and review_storage.get("can_release", False))
+            if not result["images"] and result["canResumeCounting"]:
                 analysis_path = self.paths.resolve_managed_path(job["analysis_path"])
                 if analysis_path.is_file():
                     analysis = json.loads(analysis_path.read_text())
@@ -1857,9 +1957,17 @@ class Controller(QObject):
                                              "url": QUrl.fromLocalFile(str(preview)).toString(), "kind": "png"}]
         return result
 
+    def _counting_review_storage(self, job):
+        from .task_storage import counting_review_storage_state
+        return counting_review_storage_state(self.paths, job["id"])
+
     def _open_counting_analysis(self, path):
         path = Path(path)
         session = self._session_for("cell-counting")
+        if session.job:
+            review_storage = self._counting_review_storage(session.job)
+            if review_storage["state"] != "available":
+                raise RuntimeError(review_storage["message"])
         analysis = json.loads(path.read_text())
         details = self._ensure_run_details()
         if details:
@@ -1890,6 +1998,13 @@ class Controller(QObject):
             return
         if (self._busy and (not self._worker_context or self._worker_context.module_id == "cell-counting")):
             return
+        job = next((item for item in self._jobs if item["id"] == identifier and item.get("module_id") == "cell-counting"), None)
+        if not job or not job.get("analysis_path"):
+            return
+        review_storage = self._counting_review_storage(job)
+        if review_storage["state"] != "available":
+            self._notice(review_storage["message"], "info")
+            return
         if session.job and session.job["id"] == identifier and self._counting.available:
             self._activate_module("cell-counting")
             self._page = "analysis"
@@ -1898,9 +2013,6 @@ class Controller(QObject):
         if session.status == "waiting_review" or self._counting.dirty:
             session.message = "请先确认当前计数审核，再打开另一项计数任务。"
             self.changed.emit()
-            return
-        job = next((item for item in self._jobs if item["id"] == identifier and item.get("module_id") == "cell-counting"), None)
-        if not job or not job.get("analysis_path"):
             return
         try:
             path = self.paths.resolve_managed_path(job["analysis_path"])
@@ -1973,7 +2085,7 @@ class Controller(QObject):
                     self._pending_image = self._pending_image_module_id = None
                 self._reset_log()
             else:
-                self._message = self._counting.message
+                self._message = self._counting.raw_message
             self.changed.emit()
             self._try_task_cleanup()
 
@@ -2070,7 +2182,7 @@ class Controller(QObject):
     def refreshStorageUsage(self):
         if self._closing:
             return
-        if self._busy or self._maintenance_busy:
+        if self._busy or self._maintenance_busy or self.restartCountdownActive or self._update_restart_authorized:
             self._storage_refresh_pending = True
             return
         self._storage_refresh_pending = False
@@ -2105,6 +2217,88 @@ class Controller(QObject):
                     self._notice("无法读取所选分析的运行状态。", "error")
                     return False
         return True
+
+    def _review_storage_allowed(self, identifier):
+        if (self._closing or self._busy or self._maintenance_busy or self._update_in_progress()
+                or self._counting.busy or self._counting.confirmationInProgress or not self._counting.drained):
+            self._notice("请等待当前任务或更新结束，再删除内部会话图像。", "info")
+            return False
+        job = next((item for item in self._jobs if item["id"] == identifier), None)
+        if not job or job.get("module_id") != "cell-counting" or job.get("status") != "completed":
+            self._notice("只能删除已确认计数任务的内部会话图像。", "info")
+            return False
+        if not self._deletion_allowed([identifier]):
+            return False
+        state = self._counting_review_storage(job)
+        if not state.get("can_release"):
+            self._notice(state.get("message", ""), "info")
+            return False
+        return True
+
+    @Slot(str)
+    def requestCountingReviewStorageRelease(self, identifier):
+        if self._pending_review_storage_plan or not self._review_storage_allowed(identifier):
+            return
+        from .task_storage import inspect_counting_review_storage
+        self._review_storage_operation_id = identifier
+        self._run_maintenance(inspect_counting_review_storage, self.paths, identifier,
+                              current_sources=self._current_sources(), operation="inspect_review_storage")
+
+    @Slot(str)
+    def cancelCountingReviewStorageRelease(self, identifier):
+        if self._pending_review_storage_plan.get("job_id") == identifier:
+            self._pending_review_storage_plan = {}
+            self.changed.emit()
+
+    @Slot(str)
+    def confirmCountingReviewStorageRelease(self, identifier):
+        plan = self._pending_review_storage_plan
+        if plan.get("job_id") != identifier:
+            return
+        self._pending_review_storage_plan = {}
+        if not self._review_storage_allowed(identifier):
+            self.changed.emit()
+            return
+        from .task_storage import release_counting_review_storage
+        self._review_storage_operation_id = identifier
+        self._run_maintenance(release_counting_review_storage, self.paths, identifier,
+                              plan_token=plan["plan_token"], current_sources=self._current_sources(),
+                              operation="release_review_storage")
+
+    def _review_storage_done(self, operation, result):
+        identifier = self._review_storage_operation_id
+        self._review_storage_operation_id = ""
+        success = result.get("status") in ("inspected", "released")
+        self._maintenance_progress = 1.0 if success else -1.0
+        if operation == "inspect_review_storage":
+            if (success and result.get("plan_token") and result.get("can_release")
+                    and result.get("job_id") == identifier and not self._closing):
+                job = next((item for item in self._jobs if item["id"] == identifier), None)
+                if job:
+                    self._pending_review_storage_plan = {key: result[key] for key in (
+                        "job_id", "state", "plan_token", "allocated_bytes", "logical_bytes") if key in result}
+                    self._pending_review_storage_plan["name"] = job.get("name", identifier)
+                    self._pending_review_storage_plan["sizeLabel"] = self._storage_label(result["allocated_bytes"])
+                    self._maintenance_message = ""
+                    self.changed.emit()
+                    self.countingReviewStorageConfirmationRequested.emit(identifier)
+                    return
+            self._pending_review_storage_plan = {}
+        else:
+            # Selections belong to the visible module, which need not own this job.
+            self._load_jobs()
+            updated = next((item for item in self._jobs if item["id"] == identifier), None)
+            if updated:
+                for session in self._sessions.values():
+                    if session.job and session.job["id"] == identifier:
+                        session.job = dict(updated)
+                    if session.selected_job_id == identifier:
+                        session.result_info = self._result_for_job(updated)
+            self._pending_cleanup_ids.discard(identifier)
+            QTimer.singleShot(0, self.refreshStorageUsage)
+        self._notice(result.get("message", "组件操作结束。"), "success" if success else "error")
+        QTimer.singleShot(0, self._try_task_cleanup)
+        QTimer.singleShot(0, self._resume_storage_refresh)
 
     @Slot("QVariantList")
     def requestDeleteJobs(self, identifiers):
@@ -2148,7 +2342,7 @@ class Controller(QObject):
     @Slot()
     def _try_task_cleanup(self):
         if (self._closing or not self._pending_cleanup_ids or self._busy or self._maintenance_busy
-                or not self._counting.drained):
+                or not self._counting.drained or self.restartCountdownActive or self._update_restart_authorized):
             return
         available = sorted(value for value in self._pending_cleanup_ids
                            if not self._counting.available or self._counting.runId != value)
@@ -2180,7 +2374,7 @@ class Controller(QObject):
         if operation == "migration":
             # Flush the latest draft before taking the storage snapshot.
             if not self._counting.close():
-                self._notice(self._counting.message, "error")
+                self._notice(self._counting.raw_message, "error")
                 return
         if operation not in ("storage", "task_cleanup"):
             self._notice_timer.stop()
@@ -2189,7 +2383,9 @@ class Controller(QObject):
         self._module_success_messages.pop(target_module, None)
         self._maintenance_result = None
         if operation not in ("storage", "task_cleanup"):
-            message = {"delete_tasks": "正在删除所选分析…", "clear_cache": "正在清理缓存…"}.get(operation, "正在准备组件。")
+            message = {"delete_tasks": "正在删除所选分析…", "clear_cache": "正在清理缓存…",
+                       "inspect_review_storage": "正在检查内部会话图像…",
+                       "release_review_storage": "正在删除内部会话图像…"}.get(operation, "正在准备组件。")
             self._maintenance_message, self._maintenance_message_kind = message, "info"
         task = MaintenanceTask(function, *args, **kwargs)
         task.setParent(self)
@@ -2280,6 +2476,9 @@ class Controller(QObject):
     def _maintenance_done(self, result):
         operation, identifier = self._maintenance_operation, self._maintenance_module_id
         self._maintenance_busy = False
+        if operation in ("inspect_review_storage", "release_review_storage"):
+            self._review_storage_done(operation, result)
+            return
         if operation in ("updates_stage", "updates_apply"):
             self._update_operation_done(operation, result)
             return
@@ -2309,7 +2508,7 @@ class Controller(QObject):
                 QTimer.singleShot(0, self.refreshStorageUsage)
             return
         if operation == "remove" and result.get("model_retained_for_users"):
-            message += "\n" + self.locale.translate("Cellpose 模型仍由其他已安装模块使用，已保留。")
+            message += "\nCellpose 模型仍由其他已安装模块使用，已保留。"
         if operation == "migration":
             self._notice(message, "success" if success else "error")
             if success and result.get("restart_required"):
@@ -2384,7 +2583,7 @@ class Controller(QObject):
         if not self._maintenance_allowed():
             return
         if not self._counting.close():
-            self._notice(self._counting.message, "error")
+            self._notice(self._counting.raw_message, "error")
             return
         from . import lifecycle
         result = lifecycle.schedule_uninstall(self.paths, keep_results=not remove_data)
@@ -2465,12 +2664,76 @@ class Controller(QObject):
             self.changed.emit()
 
     def _finish_updates(self, message):
+        self._cancel_restart_countdown()
+        self._update_restart_authorized = False
         self._updates_phase = ""
         if self._update_lock:
             self._update_lock.__exit__(None, None, None)
             self._update_lock = None
         self._set_update_status(message)
         self.changed.emit()
+
+    def _cancel_restart_countdown(self):
+        changed = bool(self._restart_countdown or self._restart_display_token)
+        self._restart_timer.stop()
+        self._restart_countdown = 0
+        self._restart_native_token = self._restart_display_token = ""
+        self._restart_deadline = None
+        if changed:
+            self.changed.emit()
+
+    @Slot(str)
+    def acknowledgeRestartCountdown(self, token):
+        """Start the interval only after QML presents this countdown's first frame."""
+        if (self._closing or not self.restartCountdownActive or token != self._restart_display_token
+                or self._restart_deadline is not None):
+            return
+        self._restart_deadline = time.monotonic() + 3.0
+
+    def _coordinate_restart(self, state, idle):
+        token = state.get("restart_token")
+        ready = state.get("restart_ready") is True and isinstance(token, str) and bool(token)
+        if not ready or not idle or token in self._restart_attempted_tokens:
+            self._cancel_restart_countdown()
+            return
+        if token != self._restart_native_token:
+            self._cancel_restart_countdown()
+            self._update_restart_authorized = False
+            self._restart_native_token = token
+            self._restart_display_token = uuid.uuid4().hex
+            self._restart_countdown = 3
+            self._restart_timer.start()
+            self.changed.emit()
+            return
+        if self._restart_deadline is None:
+            return
+        remaining = max(0, math.ceil(self._restart_deadline - time.monotonic()))
+        if remaining:
+            if remaining != self._restart_countdown:
+                self._restart_countdown = remaining
+                self.changed.emit()
+            return
+        # Re-read the native capability at the actual commit boundary. Navigation,
+        # delayed frames and stale timer events cannot authorize another cycle.
+        current = self._updater.status()
+        if (self._closing or not self._installation_idle() or not self._update_lock
+                or current.get("restart_ready") is not True or current.get("restart_token") != token):
+            self._cancel_restart_countdown()
+            return
+        self._update_restart_authorized = True
+        self._cancel_restart_countdown()
+        if (self._closing or self._updates_phase != "app_install" or not self._installation_idle()
+                or not self._update_lock):
+            self._update_restart_authorized = False
+            self._updater.set_installation_busy(True)
+            self.changed.emit()
+            return
+        self._updater.set_installation_busy(False)
+        self._restart_attempted_tokens.add(token)
+        if not self._updater.confirm_restart(token):
+            self._update_restart_authorized = False
+            self._updater.set_installation_busy(True)
+            self._finish_updates("应用重启请求已失效，请重新检查更新。")
 
     def _pending_update_file(self):
         folder = self.paths.home / "updates"
@@ -2509,7 +2772,11 @@ class Controller(QObject):
     def _poll_updates(self):
         if self._closing:
             return
-        state = self._updater.status() if self._updater else {"status": "unavailable"}
+        try:
+            state = self._updater.status() if self._updater else {"status": "unavailable"}
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._finish_updates("无法读取应用更新状态：" + str(exc))
+            return
         if self._updates_phase == "checking" and self._update_components is not None:
             if state.get("session_in_progress"):
                 return
@@ -2573,8 +2840,22 @@ class Controller(QObject):
                 except maintenance.ComponentBusy:
                     self._update_lock = None
                     idle = False
-            self._updater.set_installation_busy(not idle)
-            self._set_update_status(state.get("message", "正在更新应用…"))
+                except (OSError, ValueError, RuntimeError) as exc:
+                    self._update_lock = None
+                    self._finish_updates("无法开始应用更新：" + str(exc))
+                    return
+            # Only confirm_restart consumes the native continuation. Busy stays
+            # truthful while the separate visible countdown holds that gate.
+            try:
+                self._updater.set_installation_busy(not idle)
+                self._coordinate_restart(state, idle)
+            except (OSError, ValueError, RuntimeError) as exc:
+                self._finish_updates("无法重新启动应用：" + str(exc))
+                return
+            if self._updates_phase != "app_install":
+                return
+            self._set_update_status("应用更新已准备好，等待重新启动。" if self.restartCountdownActive
+                                    else state.get("message", "正在更新应用…"))
 
     def _start_app_update(self):
         candidate = self._update_candidate
@@ -2582,6 +2863,9 @@ class Controller(QObject):
             self._finish_updates("应用更新信息不可用。")
             return
         try:
+            self._cancel_restart_countdown()
+            self._restart_attempted_tokens.clear()
+            self._update_restart_authorized = False
             self._save_pending_update(candidate["available_build"])
             state = self._updater.install_update(candidate["available_build"], candidate["feed_url"],
                                                  candidate["host_build"], installation_busy=True)
@@ -2630,6 +2914,12 @@ class Controller(QObject):
 
     @Slot()
     def requestQuit(self):
+        if not self._update_restart_authorized:
+            if self._restart_native_token:
+                self._restart_attempted_tokens.add(self._restart_native_token)
+            if self._updates_phase == "app_install" and self._updater:
+                self._updater.set_installation_busy(True)
+            self._cancel_restart_countdown()
         if self._counting.confirmationInProgress:
             QMessageBox.information(None, self.locale.translate("正在保存计数结果"),
                                     self.locale.translate("请等待计数结果保存完成后退出。"))
@@ -2649,12 +2939,13 @@ class Controller(QObject):
         self._closing = True
         if not self._counting.close():
             self._closing = False
-            self._message = self._counting.message
+            self._message = self._counting.raw_message
             self.changed.emit()
             return
         self._finish_quit()
 
     def _finish_quit(self):
+        self._cancel_restart_countdown()
         self._resource_monitor.shutdown()
         self._history_pending = None
         if self._history_task:

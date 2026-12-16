@@ -18,6 +18,10 @@ static uint64_t downloadedBytes;
 static uint64_t expectedBytes;
 static double extractionProgress;
 static char *serializedBytes;
+static NSString *restartToken;
+static NSString *restartBuild;
+static NSString *approvedRestartBuild;
+static void clearRestartGate(void);
 
 static void setState(NSString *value, NSString *detail) {
     status = value;
@@ -28,6 +32,7 @@ static NSError *planError(NSString *detail) {
                            userInfo:@{NSLocalizedDescriptionKey: detail}];
 }
 static void fail(NSError *error) {
+    clearRestartGate();
     lastErrorCode = error.code;
     setState(@"failed", error.localizedDescription);
 }
@@ -35,12 +40,33 @@ static void fail(NSError *error) {
 @interface LeapUpdateDriver : NSObject <SPUUserDriver>
 @property(copy) void (^pendingChoice)(SPUUserUpdateChoice);
 @property(copy) void (^pendingRelaunch)(void);
-- (void)resumeInstallation;
+- (void)holdRestartChoice:(void (^)(SPUUserUpdateChoice))reply;
 @end
 
 static LeapUpdateDriver *driver;
 
+static void clearRestartGate(void) {
+    restartToken = restartBuild = approvedRestartBuild = nil;
+    driver.pendingChoice = nil;
+    driver.pendingRelaunch = nil;
+}
+
+static void markRestartReady(void) {
+    restartBuild = expectedBuild;
+    restartToken = NSUUID.UUID.UUIDString;
+    setState(@"ready_to_install", installationBusy ? @"更新已准备好，等待当前任务结束后安装。" : @"应用更新已准备好，等待重新启动。");
+}
+
 @implementation LeapUpdateDriver
+- (void)holdRestartChoice:(void (^)(SPUUserUpdateChoice))reply {
+    if (expectedBuild.length == 0 || lastErrorCode != 0) {
+        reply(SPUUserUpdateChoiceSkip);
+        return;
+    }
+    clearRestartGate();
+    self.pendingChoice = reply;
+    markRestartReady();
+}
 - (void)showUpdatePermissionRequest:(SPUUpdatePermissionRequest *)request reply:(void (^)(SUUpdatePermissionResponse *))reply {
     // Project Leap's unified update action owns checks, including their timing.
     reply([[SUUpdatePermissionResponse alloc] initWithAutomaticUpdateChecks:NO sendSystemProfile:NO]);
@@ -51,13 +77,12 @@ static LeapUpdateDriver *driver;
 - (void)showUpdateFoundWithAppcastItem:(SUAppcastItem *)item state:(SPUUserUpdateState *)state reply:(void (^)(SPUUserUpdateChoice))reply {
     if (expectedBuild.length == 0 || ![item.versionString isEqualToString:expectedBuild] || item.informationOnlyUpdate) {
         fail(planError(@"应用更新与本次已确认的更新计划不一致。请重新检查更新。"));
-        reply(SPUUserUpdateChoiceDismiss);
+        reply(state.stage == SPUUserUpdateStageInstalling ? SPUUserUpdateChoiceSkip : SPUUserUpdateChoiceDismiss);
         return;
     }
-    // In this stage Install can immediately terminate the app; honor idle first.
-    if (state.stage == SPUUserUpdateStageInstalling && installationBusy) {
-        self.pendingChoice = reply;
-        setState(@"ready_to_install", @"更新已准备好，等待当前任务结束后安装。");
+    // Resuming an installation can terminate immediately, without another ready callback.
+    if (state.stage == SPUUserUpdateStageInstalling) {
+        [self holdRestartChoice:reply];
     } else {
         reply(SPUUserUpdateChoiceInstall);
     }
@@ -65,6 +90,7 @@ static LeapUpdateDriver *driver;
 - (void)showUpdateReleaseNotesWithDownloadData:(SPUDownloadData *)downloadData {}
 - (void)showUpdateReleaseNotesFailedToDownloadWithError:(NSError *)error {}
 - (void)showUpdateNotFoundWithError:(NSError *)error acknowledgement:(void (^)(void))acknowledgement {
+    clearRestartGate();
     if (expectedBuild.length != 0) fail(planError(@"已选定的应用更新已不再可用。请重新检查更新。"));
     else setState(@"no_update", @"当前应用已是最新可用版本。");
     acknowledgement();
@@ -85,33 +111,18 @@ static LeapUpdateDriver *driver;
 }
 - (void)showExtractionReceivedProgress:(double)progress { extractionProgress = progress; }
 - (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply {
-    self.pendingChoice = reply;
-    setState(@"ready_to_install", installationBusy ? @"更新已准备好，等待当前任务结束后安装。" : @"更新已准备好，正在安装。");
-    [self resumeInstallation];
+    [self holdRestartChoice:reply];
 }
 - (void)showInstallingUpdateWithApplicationTerminated:(BOOL)terminated retryTerminatingApplication:(void (^)(void))retry {
     setState(@"installing", @"正在安装应用更新…");
 }
 - (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched acknowledgement:(void (^)(void))acknowledgement {
+    clearRestartGate();
     setState(@"completed", @"应用更新已安装。");
     acknowledgement();
 }
 - (void)dismissUpdateInstallation {
-    self.pendingChoice = nil;
-    self.pendingRelaunch = nil;
-}
-- (void)resumeInstallation {
-    if (installationBusy) return;
-    if (self.pendingChoice != nil) {
-        void (^reply)(SPUUserUpdateChoice) = self.pendingChoice;
-        self.pendingChoice = nil;
-        reply(SPUUserUpdateChoiceInstall);
-    }
-    if (self.pendingRelaunch != nil) {
-        void (^reply)(void) = self.pendingRelaunch;
-        self.pendingRelaunch = nil;
-        reply();
-    }
+    clearRestartGate();
 }
 @end
 
@@ -148,6 +159,7 @@ static LeapUpdateDriver *driver;
     }
 }
 - (void)updaterDidNotFindUpdate:(SPUUpdater *)sender error:(NSError *)error {
+    clearRestartGate();
     if (expectedBuild.length != 0) fail(planError(@"已选定的应用更新已不再可用。请重新检查更新。"));
     else setState(@"no_update", @"当前应用已是最新可用版本。");
 }
@@ -155,15 +167,24 @@ static LeapUpdateDriver *driver;
     setState(@"installing", @"正在安装应用更新…");
 }
 - (BOOL)updater:(SPUUpdater *)sender shouldPostponeRelaunchForUpdate:(SUAppcastItem *)item untilInvokingBlock:(void (^)(void))handler {
-    if (!installationBusy) return NO;
+    if (expectedBuild.length == 0 || ![item.versionString isEqualToString:expectedBuild] || item.informationOnlyUpdate) {
+        fail(planError(@"应用更新与本次已确认的更新计划不一致。请重新检查更新。"));
+        return YES;
+    }
+    // A confirmed install may immediately reach this second Sparkle callback.
+    // Reuse that approval only for the same update while still idle.
+    if (!installationBusy && [approvedRestartBuild isEqualToString:expectedBuild]) return NO;
+    clearRestartGate();
     driver.pendingRelaunch = handler;
-    setState(@"ready_to_install", @"更新已准备好，等待当前任务结束后安装。");
+    markRestartReady();
     return YES;
 }
 - (void)updaterWillRelaunchApplication:(SPUUpdater *)sender {
+    clearRestartGate();
     setState(@"relaunching", @"正在重新启动更新后的应用。");
 }
 - (void)updater:(SPUUpdater *)sender didAbortWithError:(NSError *)error {
+    clearRestartGate();
     if (!checkRequested) return;
     if (error.code == SUNoUpdateError && [error.domain isEqualToString:SUSparkleErrorDomain]) {
         if (expectedBuild.length != 0) fail(planError(@"已选定的应用更新已不再可用。请重新检查更新。"));
@@ -171,6 +192,7 @@ static LeapUpdateDriver *driver;
     } else fail(error);
 }
 - (void)updater:(SPUUpdater *)sender didFinishUpdateCycleForUpdateCheck:(SPUUpdateCheck)check error:(NSError *)error {
+    clearRestartGate();
     if (!checkRequested) return;
     if (error != nil && error.code != SUNoUpdateError) fail(error);
     else if ([status isEqualToString:@"checking"]) setState(@"no_update", @"当前应用已是最新可用版本。");
@@ -211,6 +233,7 @@ int leap_sparkle_check(void) {
         if (![NSThread isMainThread]) return -2;
         if (updater == nil && leap_sparkle_start() != 1) return 0;
         if (updater.sessionInProgress || !updater.canCheckForUpdates || driver.pendingChoice != nil || driver.pendingRelaunch != nil) return 0;
+        clearRestartGate();
         expectedBuild = availableBuild = availableVersion = nil;
         downloadedBytes = expectedBytes = 0; extractionProgress = 0;
         lastErrorCode = 0;
@@ -234,6 +257,7 @@ int leap_sparkle_install(const char *build, const char *feed, const char *host) 
             return 0;
         }
         if (updater.sessionInProgress || !updater.canCheckForUpdates) return 0;
+        clearRestartGate();
         expectedBuild = target;
         lastErrorCode = 0;
         setState(@"checking", @"正在下载本次选定的应用更新…");
@@ -247,7 +271,30 @@ void leap_sparkle_set_installation_busy(int busy) {
     @autoreleasepool {
         if (![NSThread isMainThread]) return;
         installationBusy = busy != 0;
-        [driver resumeInstallation];
+        if (installationBusy) approvedRestartBuild = nil;
+        if (restartToken.length != 0)
+            setState(@"ready_to_install", installationBusy ? @"更新已准备好，等待当前任务结束后安装。" : @"应用更新已准备好，等待重新启动。");
+    }
+}
+
+int leap_sparkle_confirm_restart(const char *token) {
+    @autoreleasepool {
+        if (![NSThread isMainThread]) return -2;
+        if (token == NULL || installationBusy || restartToken.length == 0 ||
+            expectedBuild.length == 0 || ![restartBuild isEqualToString:expectedBuild] ||
+            ![status isEqualToString:@"ready_to_install"] || lastErrorCode != 0) return 0;
+        NSString *provided = [NSString stringWithUTF8String:token];
+        if (![provided isEqualToString:restartToken] ||
+            (driver.pendingChoice == nil && driver.pendingRelaunch == nil)) return 0;
+        void (^choice)(SPUUserUpdateChoice) = driver.pendingChoice;
+        void (^relaunch)(void) = driver.pendingRelaunch;
+        // Consume before invoking Sparkle: callbacks may re-enter the bridge.
+        clearRestartGate();
+        approvedRestartBuild = expectedBuild;
+        setState(@"installing", @"正在安装应用更新…");
+        if (choice != nil) choice(SPUUserUpdateChoiceInstall);
+        else relaunch();
+        return 1;
     }
 }
 
@@ -259,6 +306,8 @@ const char *leap_sparkle_state_json(void) {
             @"host_build": hostBuild ?: @"", @"feed_url": configuredFeed ?: @"", @"error_code": @(lastErrorCode),
             @"downloaded_bytes": @(downloadedBytes), @"expected_bytes": @(expectedBytes), @"extraction_progress": @(extractionProgress),
             @"installation_busy": @(installationBusy),
+            @"restart_ready": @((BOOL)(restartToken.length != 0 && (driver.pendingChoice != nil || driver.pendingRelaunch != nil))),
+            @"restart_token": restartToken ?: @"",
             @"can_check": @(updater != nil && updater.canCheckForUpdates && !updater.sessionInProgress && driver.pendingChoice == nil && driver.pendingRelaunch == nil),
             @"session_in_progress": @(updater != nil && (updater.sessionInProgress || driver.pendingChoice != nil || driver.pendingRelaunch != nil)) };
         NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:nil];

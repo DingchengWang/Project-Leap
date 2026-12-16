@@ -260,6 +260,49 @@ class SignedReleaseTests(unittest.TestCase):
         self.assertEqual(m.component_status(self.home, module_id=m.COUNTING_MODULE_ID)["component_version"], "1.1.0")
         self.assertFalse(Path(frozen["staging_dir"]).exists())
 
+    def test_signed_staged_modules_resume_after_default_storage_upgrade(self):
+        from leap_desktop import paths, storage
+
+        user = (self.root / "temporary user 中文").resolve()
+        with mock.patch.object(Path, "home", return_value=user), mock.patch.dict(os.environ, {}, clear=True):
+            support = user / "Library/Application Support"
+            previous = paths.AppPaths(support / paths.LEGACY_DATA_NAME,
+                                      config_dir=support / paths.LEGACY_CONFIG_NAME)
+            self.home = previous.home
+            identities = (m.COMPONENT_ID, m.COUNTING_MODULE_ID)
+            with self.server() as (configuration, _requests):
+                for identity in identities:
+                    self.install(configuration, identity)
+                    self.module_seed(identity, "1.1.0", minimum_host_build=2)
+                self.publish()
+                plan = check_component_updates(self.home, configuration)["plan"]
+                self.assertEqual({target["id"] for target in plan["targets"]}, set(identities))
+                staged = stage_component_updates(self.home, plan, configuration)
+                self.assertEqual(staged["status"], "staged", staged)
+                staging_record = (Path(staged["plan"]["staging_dir"]) / "plan.json").read_bytes()
+                frozen = json.loads(staging_record)
+
+            # Exercise default startup after the host update, with the origin stopped.
+            instance = mock.Mock()
+            instance.tryLock.return_value = True
+            current, lock = storage.open_application_paths(lock_factory=lambda _path: instance)
+            self.addCleanup(lock.unlock)
+            self.assertEqual(current.home, support / paths.DEFAULT_DATA_NAME)
+            self.assertFalse(previous.home.exists())
+            destination = current.home / "updates/staged" / frozen["id"]
+            self.assertEqual((destination / "plan.json").read_bytes(), staging_record)
+            with mock.patch("leap_desktop.release_catalog.open_url", side_effect=AssertionError("Offline resume must not fetch")) as fetch, \
+                    mock.patch("leap_desktop.version.application_build", return_value="2"):
+                result = apply_staged_updates(current.home, frozen, configuration)
+                fetch.assert_not_called()
+                self.assertEqual(result["status"], "ready", result.get("message"))
+                for identity in identities:
+                    status = m.component_status(current.home, module_id=identity)
+                    self.assertEqual(status["status"], "ready", status)
+                    self.assertEqual(status["component_version"], "1.1.0")
+            self.assertEqual(frozen, staged["plan"])  # Includes the exact signed payload and signature.
+            self.assertFalse(destination.exists())
+
     def test_staged_archive_tampering_preserves_active_version(self):
         with self.server() as (configuration, requests):
             self.install(configuration, m.COUNTING_MODULE_ID)

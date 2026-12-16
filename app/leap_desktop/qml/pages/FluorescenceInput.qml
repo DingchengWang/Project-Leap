@@ -63,11 +63,15 @@ GridLayout {
             }
         }
         UI.Surface {
+            objectName: "fluorescenceImageCard"
             Layout.fillWidth: true
             spacing: workspace.hasSourcePreview ? 12 : 16
             RowLayout {
+                objectName: "fluorescenceImageHeader"
                 Layout.fillWidth: true
-                Text { text: qsTr("图像导入"); color: UI.Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Text { objectName: "fluorescenceImageTitle"; text: qsTr("图像导入"); color: UI.Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                UI.ActionButton { objectName: "fluorescenceRemoveImage"; text: qsTr("移除"); kind: "subtle"; compact: true; visible: workspace.hasImage; enabled: backend.canRemoveImportedImage; onClicked: backend.clearImportedImage() }
+                UI.ActionButton { objectName: "fluorescenceChangeImage"; text: qsTr("更换图像"); compact: true; visible: workspace.hasImage; enabled: workspace.editable && !backend.busy; onClicked: backend.chooseImage() }
             }
             Rectangle {
                 id: dropZone
@@ -127,7 +131,7 @@ GridLayout {
                             asynchronous: true
                             cache: false
                             sourceSize: Qt.size(768, 768)
-                            Accessible.name: workspace.sourcePreviewLabel()
+                            Accessible.name: workspace.sourcePreviewLabel(true)
                         }
                         Text {
                             anchors.centerIn: parent
@@ -154,8 +158,7 @@ GridLayout {
                         spacing: 8
                         Text { text: backend.imageInfo.name || ""; color: UI.Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; maximumLineCount: 2; elide: Text.ElideMiddle }
                         Text { text: workspace.shapeText() + "  ·  " + (backend.imageInfo.dtype || ""); color: UI.Theme.textSecondary; font.pixelSize: 11; Layout.fillWidth: true }
-                        Text { visible: workspace.hasSourcePreview; text: workspace.sourcePreviewLabel(); color: UI.Theme.textSecondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                        UI.ActionButton { text: qsTr("更换图像"); kind: "subtle"; compact: true; enabled: workspace.editable && !backend.busy; onClicked: backend.chooseImage() }
+                        Text { objectName: "fluorescenceSourcePreviewLabel"; visible: workspace.hasSourcePreview; text: workspace.sourcePreviewLabel(true); color: UI.Theme.textSecondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     }
                 }
             }
