@@ -1,4 +1,4 @@
-当前Project Leap v1.0.0内有两个初始模块，分别用于测量星形胶质细胞各区域内的目标荧光以及细胞空间定位计数。以下是各模块的简要介绍，具体详情查看对应GitHub仓库。
+当前Project Leap v1.0.1内有两个初始模块，分别用于测量星形胶质细胞各区域内的目标荧光以及细胞空间定位计数。以下是各模块的简要介绍，具体详情查看对应GitHub仓库。
 
 <section class="module-detail" aria-labelledby="fluorescence" markdown="1">
 

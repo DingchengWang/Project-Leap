@@ -64,7 +64,8 @@ def relative_url(current: str, target: str) -> str:
 
 def source_for(language: str, page: str) -> Path:
     if page == "guide":
-        return ROOT / "docs" / f"user-guide.{language}.md"
+        # Website copy is maintained separately from the full desktop manual.
+        return CONTENT / f"user-guide.{language}.md"
     if page == "about":
         return ROOT / "docs" / f"about.{language}.md"
     return CONTENT / f"{page}.{language}.md"

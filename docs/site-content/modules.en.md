@@ -1,4 +1,4 @@
-Project Leap v1.0.0 currently offers two initial modules: one for measuring target-channel fluorescence within different astrocyte regions, and one for spatial cell localization and counting. The brief descriptions below introduce each module; full details are available in the corresponding GitHub repositories.
+Project Leap v1.0.1 currently offers two initial modules: one for measuring target-channel fluorescence within different astrocyte regions, and one for spatial cell localization and counting. The brief descriptions below introduce each module; full details are available in the corresponding GitHub repositories.
 
 <section class="module-detail" aria-labelledby="fluorescence" markdown="1">
 

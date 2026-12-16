@@ -1,7 +1,7 @@
 <div class="download-intro" markdown="1">
 <p class="status-label"><span aria-hidden="true"></span>桌面正式版</p>
 
-## Project Leap v1.0.0
+## Project Leap v1.0.1
 
 下载 DMG，将 **Project Leap.app** 复制到“应用程序”。分析模块在软件内安装。
 
@@ -10,9 +10,9 @@
 <div markdown="1"><dt>系统</dt><dd>macOS 27 或更新版本</dd></div>
 <div markdown="1"><dt>安装包</dt><dd>应用程序 DMG</dd></div>
 </dl>
-<a class="button primary" href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg" aria-describedby="download-details">下载 Mac 版 <span aria-hidden="true">↓</span></a>
-<p id="download-details" class="fine-print">52.7 MB · 仅包含主程序</p>
-<p class="fine-print"><a href="https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.0">版本说明与文件详情 ↗</a> · <a href="../guide/#macos-阻止首次启动时">macOS 首次启动说明</a></p>
+<a class="button primary" href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg" aria-describedby="download-details">下载 Mac 版 <span aria-hidden="true">↓</span></a>
+<p id="download-details" class="fine-print">54.2 MB · 仅包含主程序</p>
+<p class="fine-print"><a href="https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1">版本说明与文件详情 ↗</a> · <a href="../guide/#macos-阻止首次启动时">macOS 首次启动说明</a></p>
 </div>
 
 ## 安装分析模块
@@ -21,8 +21,8 @@
 
 | 模块 | 当前版本 | 安装方式 |
 | --- | --- | --- |
-| 星形胶质细胞荧光强度分析 | v1.1.1 | 在 Project Leap 内安装 |
-| 细胞计数 | v1.0.0 | 在 Project Leap 内安装 |
+| 星形胶质细胞荧光强度分析 | v1.1.2 | 在 Project Leap 内安装 |
+| 细胞计数 | v1.0.1 | 在 Project Leap 内安装 |
 
 首次启动和模块设置见[安装指南](../guide/)。各版本的变化可查阅[荧光模块更新记录](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/blob/main/CHANGELOG.md)与[细胞计数发布记录](https://github.com/DingchengWang/Project-Leap-Cell-Counting/releases)。
 

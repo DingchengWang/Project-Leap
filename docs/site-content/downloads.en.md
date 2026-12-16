@@ -1,7 +1,7 @@
 <div class="download-intro" markdown="1">
 <p class="status-label"><span aria-hidden="true"></span>Desktop release</p>
 
-## Project Leap v1.0.0
+## Project Leap v1.0.1
 
 Download the DMG and copy **Project Leap.app** to Applications. Install analysis modules from within the app.
 
@@ -10,9 +10,9 @@ Download the DMG and copy **Project Leap.app** to Applications. Install analysis
 <div markdown="1"><dt>Operating system</dt><dd>macOS 27 or later</dd></div>
 <div markdown="1"><dt>Installer</dt><dd>Application DMG</dd></div>
 </dl>
-<a class="button primary" href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg" aria-describedby="download-details">Download for Mac <span aria-hidden="true">↓</span></a>
-<p id="download-details" class="fine-print">52.7 MB · Main application only</p>
-<p class="fine-print"><a href="https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.0">Release notes and file details ↗</a> · <a href="../guide/#if-macos-blocks-the-first-launch">First launch on macOS</a></p>
+<a class="button primary" href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg" aria-describedby="download-details">Download for Mac <span aria-hidden="true">↓</span></a>
+<p id="download-details" class="fine-print">54.2 MB · Main application only</p>
+<p class="fine-print"><a href="https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1">Release notes and file details ↗</a> · <a href="../guide/#if-macos-blocks-the-first-launch">First launch on macOS</a></p>
 </div>
 
 ## Install analysis modules
@@ -21,8 +21,8 @@ Open **Modules & Maintenance** in Project Leap and select the modules you need. 
 
 | Module | Current version | Installation |
 | --- | --- | --- |
-| Astrocyte Fluorescence Intensity Measurement | v1.1.1 | Install within Project Leap |
-| Cell Counting | v1.0.0 | Install within Project Leap |
+| Astrocyte Fluorescence Intensity Measurement | v1.1.2 | Install within Project Leap |
+| Cell Counting | v1.0.1 | Install within Project Leap |
 
 See the [installation guide](../guide/) for first launch and module setup. For changes in each version, see the [fluorescence module changelog](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/blob/main/CHANGELOG.md) and [cell counting release history](https://github.com/DingchengWang/Project-Leap-Cell-Counting/releases).
 

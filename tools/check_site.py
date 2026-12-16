@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_BASE = "https://dingchengwang.github.io/Project-Leap/"
 PAGES = ("", "modules/", "guide/", "downloads/", "about/")
 LEGACY_ZIP = "https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/releases/download/v1.0.1/Project-Leap-2D-V1.0.1.zip"
-DESKTOP_DMG = "https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.0/Project-Leap-1.0.0-macOS-arm64.dmg"
-DESKTOP_RELEASE = "https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.0"
+DESKTOP_DMG = "https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg"
+DESKTOP_RELEASE = "https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1"
 
 
 class Page(HTMLParser):
