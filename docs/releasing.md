@@ -2,7 +2,7 @@
 
 发布从已验证的主程序 DMG、组件归档和对应构建报告开始。发布工具为这些文件生成更新索引与签名；随后将归档上传到 GitHub Releases，把更新文件部署到网站，并核验实际下载。
 
-本版主程序为 **Project Leap v1.0.1（Build 7）**，对应荧光模块 **v1.1.2** 和细胞计数模块 **v1.0.1**。GitHub Release 提供主程序 DMG，两个分析模块分别在各自仓库发布。软件内安装和更新使用独立的签名目录，GitHub Release 发布后不会自动更新这些目录。
+本版主程序为 **Project Leap v1.0.1**，对应荧光模块 **v1.1.2** 和细胞计数模块 **v1.0.1**。GitHub Release 提供主程序 DMG，两个分析模块分别在各自仓库发布。发布 GitHub Release 后，需单独生成并部署供软件安装和更新使用的签名文件。
 
 ## 1. 核对发行配置与输入
 
@@ -15,7 +15,7 @@
 | 组件目录 | `https://dingchengwang.github.io/Project-Leap/updates/components.json` |
 | 当前主程序 DMG | `https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg` |
 
-主程序使用 Sparkle 更新，分析模块及其依赖使用签名组件目录。客户端的 [`app/leap_desktop/release-config.json`](../app/leap_desktop/release-config.json) 必须与发布设置中的组件目录地址、公钥一致。构建器将 `application.feed_url` 和 `application.public_key` 写入应用的 `SUFeedURL` 与 `SUPublicEDKey`；配置修改后需要重新构建，已有 DMG 的内容保持不变。
+主程序使用 Sparkle 更新，分析模块及其依赖使用签名组件目录。客户端的 [`app/leap_desktop/release-config.json`](../app/leap_desktop/release-config.json) 必须与发布设置中的组件目录地址、公钥一致。构建器将 `application.feed_url` 和 `application.public_key` 写入应用的 `SUFeedURL` 与 `SUPublicEDKey`。修改配置后，请重新构建应用，并保留已发布的 DMG。
 
 应用保留标识 `org.projectleap.prototype.d`，最低系统为 macOS 27。公开构建号为全局递增正整数，应用版本变化后也不重置。每个新构建使用新的固定版本下载 URL，旧地址继续提供原归档。五个组件 `project-leap-2d`、`cell-counting`、`science-runtime`、`cellpose-model`、`fiji` 的分发版本和精确 URL 由 `components.assets` 指定。
 
@@ -27,7 +27,7 @@
 
 本版继续使用主仓 v1.0.0 下的科学运行环境、Cellpose 模型和 Fiji。准备 `LEAP_PACKAGES` 时使用原始发布归档，并让 `catalog.json` 中的字节数和 SHA-256 与实际文件一致。即使内部清单相同，重新压缩也可能改变归档哈希。请保留已有版本的文件、下载地址和签名记录。
 
-测试归档不能作为生产输入。归档进入签名流程后保持字节不变，复制为配置中的发行文件名时也应保留内容。
+签名时只使用验收通过的正式归档。按配置中的发行文件名复制归档后，核对副本与签名输入的字节长度和 SHA-256，确保内容完全一致。
 
 ## 2. 准备签名工具与历史输入
 
@@ -99,7 +99,7 @@ python3 tools/generate_appcast.py \
 
 ### 仅用于首次建立更新通道
 
-一个从未发布过的通道没有历史输入，可在上述命令中省略该通道的 `--previous` 参数，其余参数和新建候选目录的要求不变。首次主程序发行的构建号必须等于配置的 `application.first_public_build`，构建时从该字段读取。当前 Project Leap 的两个通道均已有历史，应保留 `--previous`。
+首次在新通道发布时，请创建新的候选目录，并在上述命令中仅省略该通道的 `--previous` 参数。首次主程序发行的构建号必须等于配置的 `application.first_public_build`，构建时从该字段读取。当前 Project Leap 的两个通道均已有历史，应保留 `--previous`。
 
 ## 4. 上传、部署与核验
 

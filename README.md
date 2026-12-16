@@ -2,7 +2,7 @@
 
 [中文](README_中文.md) · [Website](https://dingchengwang.github.io/Project-Leap/en/)
 
-**Project Leap v1.0.1 (Build 7)** is a Mac application for analyzing astrocytes in multichannel immunohistochemistry (IHC) fluorescence images. It combines open-source segmentation models with an original method for delineating regions of interest (ROIs). The two analysis modules measure fluorescence in different parts of a cell and locate and count cells across Z planes. All scientific computations run locally.
+**Project Leap v1.0.1** is a Mac application for analyzing astrocytes in multichannel immunohistochemistry (IHC) fluorescence images. It combines open-source segmentation models with an original method for delineating regions of interest (ROIs). The two analysis modules measure fluorescence in different parts of a cell and locate and count cells across Z planes. All scientific computations run locally.
 
 ## Install or update
 
@@ -10,7 +10,7 @@
 
 Use an **Apple Silicon Mac running macOS 27 or later**. Open the DMG and drag **Project Leap.app** to **Applications**. If you already use Project Leap, finish any analysis or review and quit the app before replacing it. Keep your application data folder in place.
 
-The DMG contains the main application. In **Modules & Maintenance**, install the modules you need. Project Leap downloads the shared analysis environment and model, plus Fiji for fluorescence analysis. To check for updates, go to **Settings → Software updates → Check for Updates**. GitHub releases may appear before they are available in the app.
+The DMG contains the main application. In **Modules & Maintenance**, install the modules you need. Project Leap downloads the shared analysis environment and model, plus Fiji for fluorescence analysis. To check for updates, go to **Settings → Software updates → Check for Updates**.
 
 You can switch between **English**, **Español**, and **中文** in **Settings → Language & appearance**. See the [changelog](CHANGELOG.md) for the new image controls, session storage options, and update behavior. The [earlier standalone fluorescence package](https://dingchengwang.github.io/Project-Leap/en/downloads/#legacy) remains available separately.
 
@@ -21,7 +21,7 @@ You can switch between **English**, **Español**, and **中文** in **Settings �
 | Astrocyte Fluorescence Intensity Measurement | Requires DAPI, eGFP and/or GFAP, and one target channel: KCNN1, KCNN2, KCNN3, or KCNJ10. Measures raw target-channel intensity, including background, in Whole Cell, Soma, and Processes regions on a 2D maximum intensity projection of the selected Z range. Supports Fiji ROI review and exports measurement tables, overlays, and ROI files. GFAP-only analysis is restricted to mature samples. | [Guide](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/blob/main/docs/guide.en.md) · [Source](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis) |
 | Cell Counting | Uses DAPI and a separate support channel to locate nuclei and cell bodies. Review cells across Z planes, edit the count, and save a CSV table, a numbered overlay, and a session record. | [Guide](https://github.com/DingchengWang/Project-Leap-Cell-Counting/blob/main/docs/guide.en.md) · [Source](https://github.com/DingchengWang/Project-Leap-Cell-Counting) |
 
-**Keep the original TIFFs** to rerun an analysis or revisit the original Z planes. To resume a count, also keep its internal session images. Deleting those images preserves confirmed results but permanently ends review for every revision of that job.
+**Keep the original TIFFs** to rerun an analysis or revisit the original Z planes. To resume a count, also keep its internal session images.
 
 <!-- leap-media:start readme-workspace -->
 <figure class="media-figure">

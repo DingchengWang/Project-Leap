@@ -2,7 +2,7 @@
 
 [中文](user-guide.zh.md) · [Project home](../README.md) · [About](about.en.md)
 
-**Project Leap v1.0.1 (Build 7)** runs on Apple Silicon Macs with macOS 27 or later. You need an internet connection to download the application, install modules, and obtain updates. Analysis runs locally.
+**Project Leap v1.0.1** runs on Apple Silicon Macs with macOS 27 or later. You need an internet connection to download the application, install modules, and obtain updates. Analysis runs locally.
 
 ## 1. Install or upgrade the main application
 
@@ -34,7 +34,7 @@ macOS saves the exception for that application. These steps follow [Apple’s of
 
 You can install either module or both. Project Leap also installs the required dependencies. The fluorescence module uses Fiji to review regions of interest.
 
-If an analysis or review is using a component, finish that work before installing or repairing a module. Check the installed version on its card. A GitHub release may appear before the app’s update catalog offers that version.
+If an analysis or review is using a component, finish that work before installing or repairing a module. Check the installed version on its card.
 
 <!-- leap-media:start guide-modules -->
 <figure class="media-figure">
@@ -54,9 +54,9 @@ Select an installed module in the sidebar to open its **Analysis Workspace**. Ea
 
 During analysis, **Run details** shows progress and messages. You can switch to other pages or modules while it runs, then start another analysis once the current one finishes.
 
-**Fluorescence analysis.** Before starting, use **Remove** or **Change image** in the upper-right corner of **Image import**. The source TIFF stays in place. **Current Display Preview** identifies the channel and Z plane shown. In Fiji, choose **Measure Now** for direct measurement or **Review ROIs** to inspect and edit regions first. New results include `Astrocyte Fluorescence Intensity Report.txt`. Earlier jobs may retain `IHC_2D_Analysis_Report.txt`.
+Before starting **fluorescence analysis**, use **Remove** or **Change image** in the upper-right corner of **Image import**. **Current Display Preview** identifies the channel and Z plane shown. In Fiji, choose **Measure Now** for direct measurement or **Review ROIs** to inspect and edit regions first. New results include `Astrocyte Fluorescence Intensity Report.txt`. Earlier jobs may retain `IHC_2D_Analysis_Report.txt`.
 
-**Cell counting.** Under **Display channels and colors**, click a channel’s color swatch to open the macOS Colors panel. Choose a color or enter a hex code under **Color Sliders → RGB Sliders**. Click **Reset** on the channel row to restore its default. Colors affect the review image and saved overlay, without changing automatic detection.
+In **Cell Counting**, click a swatch under **Display channels and colors** to open the macOS Colors panel. Choose a color or enter a hex code under **Color Sliders → RGB Sliders**. Click **Reset** on the channel row to restore its default. The colors you choose appear in the review image and saved overlay.
 
 The counting editor saves edits as a draft. Click **Confirm & save Astrocyte count** to save a numbered overlay, CSV table, and session record. After a successful save, the editor closes. Reopen the count and confirm again to save another revision.
 
@@ -84,7 +84,7 @@ After confirming a count and closing the editor, click **Delete session images**
 
 ### Delete entire jobs
 
-Click the trash button on a job’s row. To delete several jobs, click **Select**, choose the records, and click **Delete selected**. This permanently deletes their data and results inside the application. Source images and exported copies outside the application data folder remain in place. **Don’t ask again for one month** suppresses job deletion prompts for one calendar month. It does not disable confirmation for **Delete session images**.
+Click the trash button on a job’s row. To delete several jobs, click **Select**, choose the records, and click **Delete selected**. This permanently deletes their data and results inside the application. Source images and exported copies outside the application data folder remain in place. **Don’t ask again for one month** suppresses job deletion prompts for one calendar month. Project Leap asks for separate confirmation each time you select **Delete session images**.
 
 ## 5. Adjust settings
 
@@ -103,11 +103,11 @@ Go to **Settings → Language & appearance**. You can choose **English**, **Espa
 
 Open **Settings → Storage & data** and click **Open application data** to see installed components, job records, review data, and saved results in Finder. The default data folder is `~/Library/Application Support/Project Leap Support`. Settings are stored separately in `~/Library/Application Support/Project Leap Settings`.
 
-On first launch after an upgrade, Project Leap verifies and migrates the previous default folders. Custom data locations stay in place. If the app reports a conflict between old and new folders, keep both folders intact until you can verify which contains your data.
+On first launch after an upgrade, Project Leap verifies and migrates the previous default folders. If you chose a custom data folder, the app continues to use it. If the app reports a conflict between old and new folders, keep both folders intact until you can verify which contains your data.
 
 To move the data, finish any active work, click **Change storage folder**, and select a **new, empty folder**. Wait for the application to migrate and verify the data and finish restarting. Use this control to change where managed data is stored; moving the folder directly in Finder leaves the application pointing to the old path.
 
-Original input images remain in their original locations. Migrating application data does not move those images or externally exported files. If the application reports that its configured data folder is missing, reconnect the corresponding drive or restore the folder before reopening the application.
+Source images and files exported outside the application data folder stay in their original locations during migration. If the application reports that its configured data folder is missing, reconnect the corresponding drive or restore the folder before reopening the application.
 
 ### Clear caches
 
@@ -117,7 +117,7 @@ In **Storage & data**, click **Clear cache** and confirm to remove interface cac
 
 Use **Settings → Software updates → Check for Updates** to check the main app and installed modules together. Project Leap waits for components to be free and verifies downloads before installation. When both the app and modules need updating, it can finish installing the downloaded modules after the app restarts.
 
-Starting with v1.0.1, the app shows a three-second countdown before restarting for an update. An upgrade initiated by v1.0.0 still uses the earlier restart behavior. Module-only updates do not restart the app.
+When you start an app update from v1.0.1 or later, a three-second countdown appears before the app restarts. Module-only updates finish within the current session.
 
 ### Check and repair a module
 
@@ -127,7 +127,7 @@ In **Modules & Maintenance**, click **Check and Repair** for an installed module
 
 **Remove module** in **Modules & Maintenance** removes the module’s runtime components while retaining its job history and results. Shared components still used by other installed modules are retained. If no module needs a shared model or Fiji, the application may ask whether to remove them as well.
 
-**Settings → Uninstall application** offers two options. One retains jobs, final regions of interest, finalized results, and necessary recovery data. The other also permanently deletes the application data folder. Neither option affects original inputs outside that folder. Choose the uninstall option according to the data you need to retain.
+**Settings → Uninstall application** offers two options. One retains jobs, final regions of interest, finalized results, and necessary recovery data. The other also permanently deletes the application data folder. Both options preserve original images outside that folder.
 
 ## 6. Handle interrupted operations
 

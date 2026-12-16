@@ -65,6 +65,8 @@ Open **Jobs & Results**. Jobs are grouped by module. Click a record to expand **
 - For counting jobs with session images, use **Reopen count** to edit a saved count, or **Continue count review** to resume an existing review session. See the counting module guide for how to save changes.
 - Click **Refresh storage** to update the estimated disk space each analysis uses within application storage.
 
+After confirming a count and closing the editor, click **Delete session images** in **Job details** for an estimate of the space you can free. Project Leap asks for confirmation each time. Clicking **Delete permanently** removes the review projections, composite preview, and 3D segmentation labels shared by all revisions of this job. You can no longer reopen any revision for review or inspect the original masks. Project Leap keeps the original TIFF, confirmed counts, CSV files, overlays, and session records.
+
 To delete a single analysis, click the trash button on its row. To delete several analyses, click **Select**, select the records, and click **Delete selected**. Check the scope before confirming: this permanently deletes the selected analyses’ data saved within the application. Original images and files exported outside the application data folder are retained. Selecting **Don’t ask again for one month** suppresses deletion confirmations; the application resumes asking after one calendar month.
 
 Original images are required to rerun an analysis or view the original Z planes, so keep these files. If a counting session reports that its source image has moved, use the relocation control within that session. The application checks whether the image at the new path matches the job.

@@ -4,7 +4,7 @@
 
 ## 主程序与模块
 
-Project Leap v1.0.1（Build 7）面向 Apple Silicon，最低系统为 macOS 27。主程序管理任务、显示与审核，不载入 torch。生产入口接受数据和配置位置参数；荧光模块的人工 Fiji 审核不可通过请求参数跳过。
+Project Leap v1.0.1面向 Apple Silicon，最低系统为 macOS 27。主程序管理任务、显示与审核，不载入 torch。生产入口接受数据和配置位置参数；荧光模块的人工 Fiji 审核不可通过请求参数跳过。
 
 模块描述符使用 schema 4，通过 `science_runtime` 指定科学运行环境的精确版本。`host_api` 和 `platform` 必须与宿主匹配，宿主构建号必须不低于描述符的 `minimum_host_build`。当前宿主 API 为 1，平台为 `macos-arm64`；各模块的最低构建要求以实际发布的描述符和组件目录为准。`cellpose-model` 独立保存固定模型权重，Fiji 也作为独立依赖发布。
 

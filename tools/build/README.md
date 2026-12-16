@@ -1,6 +1,6 @@
 # Project Leap 构建说明
 
-公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前主程序构建目标为 **v1.0.1（Build 7）**，镜像文件名为 `Project-Leap-1.0.1-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
+公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前主程序构建目标为 **v1.0.1**，镜像文件名为 `Project-Leap-1.0.1-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
 
 已发布的 DMG、组件归档和签名文件保持原样。每次新构建使用独立输出目录，发布文件名称及下载地址由 [`release-settings.json`](release-settings.json) 确定。
 
@@ -44,7 +44,7 @@ runtime/ui-env/bin/python native/embed_sparkle.py --verify-vendor
 
 先使发布配置中的版本、归档名和下载 URL 对应本次发行。构建器会核对 `tools/build/release-settings.json` 与客户端的 `app/leap_desktop/release-config.json`，并将主程序更新源及公钥写入应用。
 
-以下命令构建 **v1.0.1（Build 7）**。构建号写入应用的 `CFBundleVersion`，显示版本写入 `CFBundleShortVersionString`。后续公开构建号必须高于已验签的线上 appcast 中的最大值，即使显示版本变化也不重置。`application.first_public_build` 只标识首次公开构建。
+以下命令构建 **v1.0.1**。构建号写入应用的 `CFBundleVersion`，显示版本写入 `CFBundleShortVersionString`。后续公开构建号必须高于已验签的线上 appcast 中的最大值，即使显示版本变化也不重置。`application.first_public_build` 只标识首次公开构建。
 
 将 `LEAP_PACKAGES` 指向独立的组件包工作副本，将 `LEAP_OUTPUT` 指向新的输出目录。不要把历史发行目录用作工作副本。
 
@@ -78,7 +78,7 @@ runtime/ui-env/bin/python tools/build_app.py --packages-only --packages "$LEAP_P
 
 构建器拒绝覆盖已有 `build-report.json` 或容器，也拒绝替换受保护的 `runtime/packages`、`runtime/prototype-c`、`artifacts/prototype-c` 及其父子目录。使用新输出目录，不覆盖已发布文件。
 
-若为一个尚无任何公开版本的通道准备首次发行，构建命令保持不变，仅将构建号取自配置：
+首次在新通道发布时，请先从配置读取起始构建号，再执行上面的构建命令。
 
 ```sh
 LEAP_BUILD_NUMBER="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["application"]["first_public_build"])' "$LEAP_SETTINGS")"
@@ -122,7 +122,7 @@ runtime/ui-env/bin/python tools/verify_app_bundle.py \
 
 主应用封装界面、维护、导入接口及本地参考文献和许可证页面；模块说明在浏览器中打开。科学解释器、引擎、Fiji 和权重存放在外部组件。模块使用 schema 4 描述符，按精确版本依赖 `science-runtime`；模块包只包含自身引擎和许可证，荧光模块另依赖 Fiji。共享模型和 Fiji 描述符使用 schema 2，本地组件目录和内容清单使用 schema 1。固定 `cpsam_v2` 权重只由 `cellpose-model` 保存。
 
-生产允许列表位于 `release_policy.py`。主应用逐文件收集源码；Qt QML 包含 Basic 样式及 Dialogs、Layouts、Models 等实际依赖，不收集调试插件、WebEngine、Graphs、Quick3D、QtTest、PDF 或虚拟键盘。筛选在 PyInstaller 收集和签名前完成。科学环境去除独立 tests/test/fixture 目录及 Torch 内部测试框架，保留正常导入所需的 testing helpers，并在独立裁剪副本中验证依赖导入、NumPy/SciPy 运算和两个固定模型加载。原始 seed 保持不变。
+生产允许列表位于 `release_policy.py`。主应用逐文件收集源码；Qt QML 包含 Basic 样式及 Dialogs、Layouts、Models 等实际依赖，不收集调试插件、WebEngine、Graphs、Quick3D、QtTest、PDF 或虚拟键盘。筛选在 PyInstaller 收集和签名前完成。科学环境去除独立 tests/test/fixture 目录及 Torch 内部测试框架，保留正常导入所需的 testing helpers，并在独立裁剪副本中验证依赖导入、NumPy/SciPy 运算和两个固定模型加载。构建器只读访问原始 seed。
 
 源码与构建输入的审核记录保存在 `artifacts/project-leap-final-refinement/baseline`、`artifacts/prototype-d/baseline` 和 `artifacts/release-1.0.0/engineering-pruning.json`。荧光科学完整性由 `artifacts/prototype-c/baseline/source-sha256.json` 的原始 95 文件基线及两处适配清单约束，验证器核对审核后的精确哈希。
 
