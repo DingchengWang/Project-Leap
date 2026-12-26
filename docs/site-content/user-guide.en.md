@@ -1,13 +1,13 @@
 # User guide
 
-**Current release: Project Leap v1.0.1.** After installing the main application, choose the analysis modules you need, then follow their guides to prepare images, run analyses, and review results. This guide covers installation, management of saved analyses, and application settings.
+**Current release: Project Leap v1.0.2.** After installing the main application, choose the analysis modules you need, then follow their guides to prepare images, run analyses, and review results. This guide covers installation, management of saved analyses, and application settings.
 
 ## 1. Install the main application
 
 An **Apple Silicon Mac running macOS 27 or later** is required. You need an internet connection to download the main application, install modules, and obtain updates.
 
 1. Open the [project website](https://dingchengwang.github.io/Project-Leap/en/) or [GitHub Releases](https://github.com/DingchengWang/Project-Leap/releases).
-2. Download [Project-Leap-1.0.1-macOS-arm64.dmg](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg).
+2. Download [Project-Leap-1.0.2-macOS-arm64.dmg](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg).
 3. Open the DMG and drag **Project Leap.app** into the **Applications** folder.
 4. Open Project Leap from Applications. You can eject the DMG once copying is complete.
 
@@ -56,12 +56,14 @@ During analysis, **Run details** shows progress and messages. You can switch to 
 
 After completing manual review, save the results using the module’s controls. Cell Counting saves edits as a draft so you can continue reviewing later. The application saves confirmed results only after you click **Confirm & save Astrocyte count**. Any edits made after confirmation remain in the draft; confirm again to save them as a new result version.
 
+After fluorescence analysis completes successfully and its run record is saved, or after a count is confirmed and saved and the editor closes, that module’s **Analysis Workspace** is ready to import the next image. Saved jobs and results remain in **Jobs & Results**.
+
 ## 4. View and manage saved analyses
 
 Open **Jobs & Results**. Jobs are grouped by module. Click a record to expand **Job details** and view its status, result previews, and output files.
 
 - Click a preview or filename to open the corresponding file. For a completed job, **Open results folder** opens its output directory.
-- Expand **Run details** to view saved records of the software, inputs, parameters, review, and time taken. The available details depend on what was recorded for that job.
+- Expand **Run details** to view saved records of the software, inputs, parameters, review, and time taken. The available details depend on what was recorded for that job. The job and its details stay open as background tasks report progress or finish. The details close when you collapse the section, select another job, or switch modules.
 - For counting jobs with session images, use **Reopen count** to edit a saved count, or **Continue count review** to resume an existing review session. See the counting module guide for how to save changes.
 - Click **Refresh storage** to update the estimated disk space each analysis uses within application storage.
 
@@ -106,6 +108,8 @@ In **Storage & data**, click **Clear cache** and confirm to remove interface cac
 ### Update the application
 
 Go to **Settings → Software updates → Check for Updates** to check the main application and installed modules together. Follow the update prompts. Components are activated only after downloading and verification, and an update to the main application restarts it. If an update requires components that are still in use, it waits for the relevant work to finish.
+
+Fiji launched through Project Leap has its automatic startup update check disabled, so it no longer shows the corresponding update prompt. Use Project Leap’s update and maintenance controls to update or repair this Fiji component.
 
 ### Check and repair a module
 

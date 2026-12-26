@@ -51,12 +51,12 @@
 </ul>
 </div>
 </nav></aside>
-<article class="prose document"><p><strong>Current release: Project Leap v1.0.1.</strong> After installing the main application, choose the analysis modules you need, then follow their guides to prepare images, run analyses, and review results. This guide covers installation, management of saved analyses, and application settings.</p>
+<article class="prose document"><p><strong>Current release: Project Leap v1.0.2.</strong> After installing the main application, choose the analysis modules you need, then follow their guides to prepare images, run analyses, and review results. This guide covers installation, management of saved analyses, and application settings.</p>
 <h2 id="1-install-the-main-application">1. Install the main application</h2>
 <p>An <strong>Apple Silicon Mac running macOS 27 or later</strong> is required. You need an internet connection to download the main application, install modules, and obtain updates.</p>
 <ol>
 <li>Open the <a href="https://dingchengwang.github.io/Project-Leap/en/">project website</a> or <a href="https://github.com/DingchengWang/Project-Leap/releases">GitHub Releases</a>.</li>
-<li>Download <a href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg">Project-Leap-1.0.1-macOS-arm64.dmg</a>.</li>
+<li>Download <a href="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg">Project-Leap-1.0.2-macOS-arm64.dmg</a>.</li>
 <li>Open the DMG and drag <strong>Project Leap.app</strong> into the <strong>Applications</strong> folder.</li>
 <li>Open Project Leap from Applications. You can eject the DMG once copying is complete.</li>
 </ol>
@@ -111,11 +111,12 @@
 </table>
 <p>During analysis, <strong>Run details</strong> shows progress and messages. You can switch to other pages or modules while it runs, then start another analysis once the current one finishes.</p>
 <p>After completing manual review, save the results using the module’s controls. Cell Counting saves edits as a draft so you can continue reviewing later. The application saves confirmed results only after you click <strong>Confirm &amp; save Astrocyte count</strong>. Any edits made after confirmation remain in the draft; confirm again to save them as a new result version.</p>
+<p>After fluorescence analysis completes successfully and its run record is saved, or after a count is confirmed and saved and the editor closes, that module’s <strong>Analysis Workspace</strong> is ready to import the next image. Saved jobs and results remain in <strong>Jobs &amp; Results</strong>.</p>
 <h2 id="4-view-and-manage-saved-analyses">4. View and manage saved analyses</h2>
 <p>Open <strong>Jobs &amp; Results</strong>. Jobs are grouped by module. Click a record to expand <strong>Job details</strong> and view its status, result previews, and output files.</p>
 <ul>
 <li>Click a preview or filename to open the corresponding file. For a completed job, <strong>Open results folder</strong> opens its output directory.</li>
-<li>Expand <strong>Run details</strong> to view saved records of the software, inputs, parameters, review, and time taken. The available details depend on what was recorded for that job.</li>
+<li>Expand <strong>Run details</strong> to view saved records of the software, inputs, parameters, review, and time taken. The available details depend on what was recorded for that job. The job and its details stay open as background tasks report progress or finish. The details close when you collapse the section, select another job, or switch modules.</li>
 <li>For counting jobs with session images, use <strong>Reopen count</strong> to edit a saved count, or <strong>Continue count review</strong> to resume an existing review session. See the counting module guide for how to save changes.</li>
 <li>Click <strong>Refresh storage</strong> to update the estimated disk space each analysis uses within application storage.</li>
 </ul>
@@ -147,6 +148,7 @@
 <p>In <strong>Storage &amp; data</strong>, click <strong>Clear cache</strong> and confirm to remove interface caches that can be regenerated and temporary files that are no longer in use. Original images, analysis results, and review data are retained. To remove an analysis and its saved data, use job deletion.</p>
 <h3 id="update-the-application">Update the application</h3>
 <p>Go to <strong>Settings → Software updates → Check for Updates</strong> to check the main application and installed modules together. Follow the update prompts. Components are activated only after downloading and verification, and an update to the main application restarts it. If an update requires components that are still in use, it waits for the relevant work to finish.</p>
+<p>Fiji launched through Project Leap has its automatic startup update check disabled, so it no longer shows the corresponding update prompt. Use Project Leap’s update and maintenance controls to update or repair this Fiji component.</p>
 <h3 id="check-and-repair-a-module">Check and repair a module</h3>
 <p>In <strong>Modules &amp; Maintenance</strong>, click <strong>Check and Repair</strong> for an installed module. The application checks the component contents and repairs missing or damaged components using the same version that is currently installed. If full verification passes, it reports that no repair is needed. Use <strong>Check for Updates</strong> to upgrade to an available newer version.</p>
 <h3 id="remove-modules-or-uninstall-the-application">Remove modules or uninstall the application</h3>

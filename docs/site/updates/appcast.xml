@@ -5,6 +5,16 @@
     <link>https://dingchengwang.github.io/Project-Leap/updates/appcast.xml</link>
     <description>Updates for Project Leap on macOS</description>
     <item>
+      <title>Project Leap 1.0.2</title>
+      <pubDate>Sat, 26 Dec 2026 01:26:12 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0.0</sparkle:minimumSystemVersion>
+      <leap:bundleIdentifier>org.projectleap.prototype.d</leap:bundleIdentifier>
+      <leap:sha256>32858f396cb8cfea18e6dce379328fcb211fa4cfa058bc51264153cdce64e902</leap:sha256>
+      <enclosure url="https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg" length="54276432" type="application/octet-stream" sparkle:edSignature="XMeEp/yfLwyQB7m87CvSQMp1r6D7lc3FKpLk2BynKsMLGh3RejnJt1GmOw9Z21UCszS1GHXbHbUehnRPPq96Cg==" />
+    </item>
+    <item>
       <title>Project Leap 1.0.1</title>
       <pubDate>Wed, 16 Dec 2026 00:55:25 +0000</pubDate>
       <sparkle:version>7</sparkle:version>
