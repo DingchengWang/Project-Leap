@@ -92,6 +92,36 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(m.component_status(self.home)["status"], "ready")
         self.assertEqual(m.verify_seed(self.seed)["component_version"], "1.0.1")
 
+    def test_import_preflight_rejects_updates_and_repaired_generation_switch(self):
+        from leap_desktop.import_worker import _check_managed_fiji, ImportWorkerError
+        self.install()
+        root = Path(m.fiji_status(self.home)["runtime_descriptor"]["fiji_root"])
+        with mock.patch.dict(os.environ, PROJECT_LEAP_HOME=str(self.home), PROJECT_LEAP_FIJI_ROOT=str(root)):
+            _check_managed_fiji()
+            (root / "Fiji/update").mkdir()
+            with self.assertRaises(ImportWorkerError) as failure:
+                _check_managed_fiji()
+            self.assertEqual(failure.exception.code, "fiji_integrity")
+            self.assertEqual(m.component_status(self.home)["dependency_error"], "fiji")
+            self.assertEqual(m.repair_component(self.home, self.bundle)["status"], "ready")
+            with self.assertRaises(ImportWorkerError):
+                _check_managed_fiji()
+            os.environ["PROJECT_LEAP_FIJI_ROOT"] = m.fiji_status(self.home)["runtime_descriptor"]["fiji_root"]
+            _check_managed_fiji()
+
+    def test_import_preflight_checks_bytes_even_if_metadata_matches(self):
+        from leap_desktop.import_worker import _check_managed_fiji, ImportWorkerError
+        self.install()
+        root = Path(m.fiji_status(self.home)["runtime_descriptor"]["fiji_root"])
+        launcher = root / "Fiji/launcher"
+        original = launcher.stat()
+        launcher.write_bytes(launcher.read_bytes().replace(b"exit 0", b"exit 1"))
+        os.utime(launcher, ns=(original.st_atime_ns, original.st_mtime_ns))
+        self.assertEqual(m.fiji_status(self.home)["status"], "ready")
+        with mock.patch.dict(os.environ, PROJECT_LEAP_HOME=str(self.home), PROJECT_LEAP_FIJI_ROOT=str(root)):
+            with self.assertRaises(ImportWorkerError):
+                _check_managed_fiji()
+
     def test_status_without_install_does_not_create_files(self):
         self.assertEqual(m.component_status(self.home)["status"], "not_installed")
         self.assertFalse(self.home.exists())

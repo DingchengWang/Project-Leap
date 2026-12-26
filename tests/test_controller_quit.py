@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from test_counting_controller import CountingControllerFixture
-from PySide6.QtCore import QThreadPool, QUrl
+from test_workbench_completion import FluorescenceCompletionFixture
+from PySide6.QtCore import QProcess, QThreadPool, QUrl
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from leap_desktop import counting
@@ -164,6 +165,43 @@ class CountingQuitControllerTests(CountingControllerFixture, unittest.TestCase):
                 release.set()
             self.wait_until(lambda: not self.editor.confirmationInProgress)
             self.assertEqual(self.controller.status, "completed")
+
+
+class FluorescenceQuitControllerTests(FluorescenceCompletionFixture, unittest.TestCase):
+    def test_quit_before_deferred_reset_persists_completion_and_does_not_restore_it_as_live(self):
+        run, session, preview = self.fluorescence_run()
+        (run / "console.log").write_text("Complete pipeline elapsed: 8.5 s\n")
+        with patch("leap_desktop.controller.QTimer.singleShot"), \
+                patch.object(QApplication, "quit") as quit_app:
+            self.controller._process_finished(0, QProcess.ExitStatus.NormalExit)
+            self.assertFalse(session.details_finalized)
+            self.controller.requestQuit()
+        quit_app.assert_called_once()
+        saved = json.loads((run / "job.json").read_text())
+        self.assertEqual(saved["status"], "completed")
+        self.assertEqual(saved["run_details"]["elapsedSeconds"], 8.5)
+        self.assertFalse(preview.exists())
+        self.assertEqual(self.controller._module_faults, {})
+        restarted = self.make_controller()
+        with patch.object(restarted, "_launch", side_effect=AssertionError("Completed task was relaunched")):
+            restarted._recover_live_job()
+        self.assertFalse(restarted.busy)
+        self.assertEqual(next(job for job in restarted.jobs if job["id"] == run.name)["status"], "completed")
+        self.assertEqual(self.source_fingerprint(), self.source_before)
+
+    def test_observer_during_quit_leaves_session_for_quit_persistence(self):
+        run, session, _ = self.fluorescence_run()
+        with patch("leap_desktop.controller.QTimer.singleShot"):
+            self.controller._process_finished(0, QProcess.ExitStatus.NormalExit)
+        self.controller._closing = True
+        self.controller._finish_detail_observation("project-leap-2d", run.name)
+        self.assertIs(self.controller._active_session, session)
+        self.assertFalse(session.details_finalized)
+        with patch.object(QApplication, "quit") as quit_app:
+            self.controller._finish_quit()
+        quit_app.assert_called_once()
+        self.assertTrue(session.details_finalized)
+        self.assertIn("run_details", json.loads((run / "job.json").read_text()))
 
 
 if __name__ == "__main__":

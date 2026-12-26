@@ -1,10 +1,12 @@
 """Run-details UI checks with disposable jobs and real Qt Quick controls.
 
-Run with QT_QPA_PLATFORM=cocoa. Resource snapshots are synthetic; no analysis,
-Fiji, model inference, or resource polling is started by these checks.
+Run with QT_QPA_PLATFORM=cocoa for native UI checks. Jobs history checks also
+support offscreen using the existing native-window fixtures. Resource snapshots
+are synthetic; no analysis, Fiji, model inference, or resource polling is started.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -16,7 +18,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.refinement_ui_probe import QtUiHarness, visual_items
-from PySide6.QtCore import Qt, QTimer
+from test_fluorescence_import_ui import OffscreenImportHarness
+from PySide6.QtCore import QProcess, Qt, QTimer
 from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtQml import QQmlExpression
 from PySide6.QtWidgets import QApplication
@@ -42,7 +45,8 @@ class RunDetailsUiTests(unittest.TestCase):
         self.monitor = patch.object(self.backend._resource_monitor, "setActive")
         self.monitor.start(); self.addCleanup(self.monitor.stop)
         evidence = os.environ.get("LEAP_RUN_DETAILS_UI_EVIDENCE_DIR")
-        self.ui = QtUiHarness(self.backend, output=Path(evidence) / self.id().split(".")[-1] if evidence else None)
+        harness = QtUiHarness if self.app.platformName() == "cocoa" else OffscreenImportHarness
+        self.ui = harness(self.backend, output=Path(evidence) / self.id().split(".")[-1] if evidence else None)
         self.addCleanup(self.dispose)
 
     def dispose(self):
@@ -281,6 +285,202 @@ class RunDetailsUiTests(unittest.TestCase):
         self.scroll_to("logFlick"); flick.setProperty("contentY", 0); self.ui.settle()
         self.ui.capture("append-only-log-bounded")
         self.assertLessEqual(flick.mapRectToScene(flick.boundingRect()).right(), 900)
+        self.assertFalse(self.ui.warnings, self.ui.warnings)
+
+
+class JobHistoryExpansionUiTests(unittest.TestCase):
+    setUpClass = classmethod(RunDetailsUiTests.setUpClass.__func__)
+    setUp = RunDetailsUiTests.setUp
+    dispose = RunDetailsUiTests.dispose
+    scroll_to = RunDetailsUiTests.scroll_to
+
+    def job_fixture(self, identifier, module_id="project-leap-2d", *, status="completed"):
+        job = {"id": identifier, "module_id": module_id, "name": identifier,
+               "status": status, "stage": "分析完成" if status == "completed" else "计算 ROI",
+               "created_at": "2026-12-26T12:00:00"}
+        details = RunDetails(job)
+        details._row("模型", "Model for " + identifier)
+        job["run_details"] = details.persisted()
+        (self.backend.paths.runs / identifier).mkdir(parents=True)
+        write_json(self.backend.paths.runs / identifier / "job.json", job)
+        return job
+
+    def refresh_jobs(self):
+        self.backend._load_jobs()
+        self.backend.changed.emit()
+        self.ui.settle()
+
+    def select_history(self, identifier):
+        self.backend.setPage("jobs")
+        self.ui.settle()
+        self.scroll_to("taskRow_" + identifier, "jobsScroll")
+        self.ui.click("taskRow_" + identifier)
+        self.assertEqual(self.backend.selectedJobId, identifier)
+
+    def toggle_history(self, identifier):
+        self.scroll_to("jobRunDetailsToggle_" + identifier, "jobsScroll")
+        self.ui.click("jobRunDetailsToggle_" + identifier)
+
+    def assert_history_expanded(self, identifier):
+        loader = self.ui.find("jobRunDetailsLoader_" + identifier)
+        self.assertTrue(loader.property("active"))
+        self.ui.wait_until(lambda: self.backend.jobRunDetails.get("jobId") == identifier
+                           and not self.backend.jobRunDetails.get("loading"))
+        details = self.ui.find("jobRunDetails_" + identifier).property("details")
+        self.assertEqual(details["jobId"], identifier)
+
+    def begin_worker_fixture(self, module_id):
+        job = self.job_fixture("running-" + module_id, module_id, status="running")
+        session = self.backend._session_for(module_id)
+        session.job, session.run_dir = job, self.backend.paths.runs / job["id"]
+        session.status, session.stage = "running", "计算 ROI"
+        self.backend._busy = True
+        self.backend._process_kind = "analysis"
+        self.backend._worker_context = WorkerContext(module_id, job["id"])
+        with self.backend._in_session(module_id):
+            self.backend._ensure_run_details(live=True)
+        self.refresh_jobs()
+        return session
+
+    def worker_progress(self, session, current):
+        with (session.run_dir / "events.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"type": "progress", "stage": "segmentation",
+                "run_id": session.job["id"], "module_id": session.module_id,
+                "current": current, "total": 10}) + "\n")
+        self.backend._poll()
+        self.ui.settle()
+
+    def check_live_refresh(self, worker_module, history_module):
+        identifier = "history-" + history_module
+        self.job_fixture(identifier, history_module)
+        session = self.begin_worker_fixture(worker_module)
+        self.select_history(identifier)
+        self.toggle_history(identifier)
+        self.assert_history_expanded(identifier)
+        generation = self.backend._history_generation
+        with (session.run_dir / "console.log").open("a", encoding="utf-8") as stream:
+            stream.write("Ordinary worker output\n")
+        self.backend._poll(); self.ui.settle()
+        self.assert_history_expanded(identifier)
+        before = self.ui.find("jobDetails_" + identifier)
+        for current in (1, 2, 3):
+            self.worker_progress(session, current)
+            self.assertEqual(self.backend.selectedJobId, identifier)
+            self.assert_history_expanded(identifier)
+        self.assertTrue(shiboken6.isValid(before), "Progress alone must not replace previews")
+        # A structural change still rebuilds the groups. The same history
+        # remains expanded without another disk read.
+        self.job_fixture("added-history", history_module)
+        self.refresh_jobs()
+        self.assertFalse(shiboken6.isValid(before))
+        self.assert_history_expanded(identifier)
+        self.assertEqual(self.backend._history_generation, generation)
+        # Drive terminal state and detail drain without launching a subprocess.
+        write_json(session.run_dir / "outcome.json", {"status": "completed", "results_dir": ""})
+        with patch.object(self.backend, "_try_task_cleanup"), \
+                patch.object(self.backend, "_resume_storage_refresh"):
+            self.backend._process_finished(0, QProcess.ExitStatus.NormalExit)
+            self.ui.wait_until(lambda: session.details_finalized)
+            self.ui.settle()
+        self.assertEqual(self.backend.selectedJobId, identifier)
+        self.assert_history_expanded(identifier)
+        self.assertEqual(self.backend._history_generation, generation)
+        self.assertFalse(self.ui.warnings, self.ui.warnings)
+
+    def test_fluorescence_progress_preserves_same_module_history(self):
+        self.check_live_refresh("project-leap-2d", "project-leap-2d")
+
+    def test_fluorescence_progress_preserves_counting_history(self):
+        self.check_live_refresh("project-leap-2d", "cell-counting")
+
+    def test_counting_progress_preserves_same_module_history(self):
+        self.check_live_refresh("cell-counting", "cell-counting")
+
+    def test_counting_progress_preserves_fluorescence_history(self):
+        self.check_live_refresh("cell-counting", "project-leap-2d")
+
+    def test_manual_collapse_survives_refresh_and_can_reopen(self):
+        identifier = "history-manual"
+        self.job_fixture(identifier)
+        session = self.begin_worker_fixture("cell-counting")
+        self.select_history(identifier); self.toggle_history(identifier)
+        self.assert_history_expanded(identifier)
+        self.toggle_history(identifier)
+        generation = self.backend._history_generation
+        self.worker_progress(session, 1)
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + identifier).property("active"))
+        self.assertEqual(self.backend._history_generation, generation)
+        self.toggle_history(identifier)
+        self.assert_history_expanded(identifier)
+        self.assertEqual(self.backend._history_generation, generation + 1)
+        self.assertFalse(self.ui.warnings, self.ui.warnings)
+
+    def test_selection_and_module_switch_clear_expansion(self):
+        first, second = "history-first", "history-second"
+        self.job_fixture(first); self.job_fixture(second, "cell-counting")
+        self.refresh_jobs()
+        self.select_history(first); self.toggle_history(first)
+        self.assert_history_expanded(first)
+        self.select_history(second)
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + second).property("active"))
+        self.toggle_history(second); self.assert_history_expanded(second)
+        self.select_history(first)
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + first).property("active"))
+        self.toggle_history(first); self.assert_history_expanded(first)
+        self.backend._activate_module("cell-counting")
+        self.backend.changed.emit(); self.ui.settle()
+        self.backend._activate_module("project-leap-2d")
+        self.backend.changed.emit(); self.ui.settle()
+        self.assertEqual(self.backend.selectedJobId, first)
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + first).property("active"))
+        self.toggle_history(first); self.assert_history_expanded(first)
+        # Explicitly close the outer task card, then open it again.
+        self.scroll_to("taskRow_" + first, "jobsScroll"); self.ui.click("taskRow_" + first)
+        self.assertEqual(self.backend.selectedJobId, "")
+        self.assertFalse(self.ui.named("jobRunDetailsLoader_"))
+        self.select_history(first)
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + first).property("active"))
+        self.assertFalse(self.ui.warnings, self.ui.warnings)
+
+    def test_deleted_record_does_not_restore_stale_expansion(self):
+        identifier = "history-deleted"
+        job = self.job_fixture(identifier)
+        self.refresh_jobs(); self.select_history(identifier); self.toggle_history(identifier)
+        self.assert_history_expanded(identifier)
+        (self.backend.paths.runs / identifier / "job.json").unlink()
+        self.refresh_jobs()
+        self.assertFalse(self.ui.named("jobRunDetailsLoader_"))
+        write_json(self.backend.paths.runs / identifier / "job.json", job)
+        self.refresh_jobs()
+        self.assertFalse(self.ui.find("jobRunDetailsLoader_" + identifier).property("active"))
+        self.toggle_history(identifier); self.assert_history_expanded(identifier)
+        self.assertFalse(self.ui.warnings, self.ui.warnings)
+
+    def test_pending_history_refresh_and_late_result_stay_with_selected_job(self):
+        first = self.job_fixture("history-loading-first")
+        second = self.job_fixture("history-loading-second", "cell-counting")
+        session = self.begin_worker_fixture("project-leap-2d")
+        with patch.object(self.backend, "_start_history_details"):
+            self.select_history(first["id"]); self.toggle_history(first["id"])
+            first_generation = self.backend._history_generation
+            self.worker_progress(session, 1)
+            self.assertTrue(self.ui.find("jobRunDetailsLoader_" + first["id"]).property("active"))
+            self.assertTrue(self.backend.jobRunDetails["loading"])
+            self.select_history(second["id"]); self.toggle_history(second["id"])
+            second_generation = self.backend._history_generation
+            self.backend._history_details_ready({"generation": first_generation, "jobId": first["id"],
+                "details": RunDetails(first).snapshot(history=True)})
+            self.ui.settle()
+            self.assertEqual(self.backend.jobRunDetails["jobId"], second["id"])
+            self.assertTrue(self.backend.jobRunDetails["loading"])
+            self.assertFalse(self.ui.named("jobRunDetails_" + first["id"]))
+            self.worker_progress(session, 2)
+            self.backend._history_details_ready({"generation": second_generation, "jobId": second["id"],
+                "details": RunDetails(second).snapshot(history=True)})
+            self.ui.settle()
+            self.assert_history_expanded(second["id"])
+            self.assertEqual(self.backend._history_generation, second_generation)
+            self.assertFalse(self.backend.jobRunDetails["loading"])
         self.assertFalse(self.ui.warnings, self.ui.warnings)
 
 

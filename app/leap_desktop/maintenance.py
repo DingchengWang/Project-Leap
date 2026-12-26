@@ -28,6 +28,7 @@ from .modules import (DEFAULT_MODULE_ID, COUNTING_MODULE_ID, MODEL_COMPONENT_ID,
 
 COMPONENT_ID = DEFAULT_MODULE_ID
 FIJI_ID = "fiji"
+FIJI_REPAIR_MESSAGE = "共享 Fiji 缺失、损坏或版本不匹配；请完成更新或修复当前模块。"
 MODEL_ID = MODEL_COMPONENT_ID
 SCIENCE_ID = SCIENCE_RUNTIME_ID
 SHARED_IDS = (FIJI_ID, MODEL_ID, SCIENCE_ID)
@@ -620,7 +621,8 @@ def component_status(app_home, seed_path=None, module_id=COMPONENT_ID):
         if status["status"] == "ready" and module["needs_fiji"]:
             fiji = fiji_status(app_home)
             if fiji["status"] != "ready" or status.get("fiji_version") and fiji.get("component_version") != status["fiji_version"]:
-                status.update(status="damaged", message="共享 Fiji 缺失、损坏或版本不匹配；请完成更新或修复当前模块。", runtime_descriptor=None)
+                status.update(status="damaged", message=FIJI_REPAIR_MESSAGE,
+                              dependency_error=FIJI_ID, runtime_descriptor=None)
             else:
                 descriptor = dict(status["runtime_descriptor"])
                 descriptor.update({key: fiji["runtime_descriptor"][key] for key in ("fiji_root", "fiji_launcher")})

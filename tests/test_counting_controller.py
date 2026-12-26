@@ -210,6 +210,31 @@ class CountingControllerFixture:
         self.wait_until(lambda: bool(controller.counting.imageUrl) and not controller.counting.busy)
 
 class CountingControllerTests(CountingControllerFixture, unittest.TestCase):
+    def test_review_ready_and_confirmation_preserve_another_selected_history(self):
+        run = self.start_fixture()
+        older_run = self.paths.runs / "earlier-counting"
+        older_run.mkdir()
+        older = {"id": older_run.name, "module_id": "cell-counting", "status": "completed",
+                 "name": "Earlier counting", "count": 11, "created_at": "2026-01-01T00:00:00Z"}
+        paths.write_json(older_run / "job.json", older)
+        before = (older_run / "job.json").read_bytes()
+        self.controller._load_jobs()
+        self.controller.selectJob(older_run.name)
+        selected = dict(self.controller.resultInfo)
+        self.controller.setPage("jobs")
+        self.finish_fixture(run)
+        self.assertEqual((self.controller.selectedJobId, self.controller.resultInfo), (older_run.name, selected))
+        self.controller.counting.confirm()
+        self.wait_until(lambda: not self.controller.counting.busy and not self.controller.counting.available)
+        session = self.controller._session_for("cell-counting")
+        self.assertEqual((session.status, session.image_info, session.channel_roles), ("idle", {}, []))
+        self.assertIsNone(session.job)
+        self.assertIsNone(session.run_dir)
+        self.assertEqual((self.controller.selectedJobId, self.controller.resultInfo), (older_run.name, selected))
+        self.assertEqual(self.controller.page, "jobs")
+        self.assertEqual((older_run / "job.json").read_bytes(), before)
+        self.assertEqual(json.loads((run / "job.json").read_text())["status"], "completed")
+
     def test_catalog_order_controls_both_lists_independent_of_status_arrival(self):
         future = {**modules.CATALOG[-1], "id": "future-analysis", "name": "Future module"}
         catalog = (*modules.CATALOG, future)

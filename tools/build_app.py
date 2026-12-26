@@ -22,7 +22,7 @@ DELIVERY_NAME = "Project Leap"
 PROTOTYPE_ROOT = ROOT / "artifacts/prototype-d"
 REFINEMENT_BASELINE_ROOT = ROOT / "artifacts/project-leap-final-refinement/baseline"
 RELEASE_ROOT = ROOT / "artifacts/release-1.0.0"
-RELEASE_OUTPUT_ROOT = ROOT / "build/release-1.0.1"
+RELEASE_OUTPUT_ROOT = ROOT / "build/release-1.0.2"
 PRUNING_MANIFEST = RELEASE_ROOT / "engineering-pruning.json"
 SCIENCE_BASELINE_ROOT = ROOT / "artifacts/prototype-c/baseline"
 
@@ -211,7 +211,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", default=DELIVERY_NAME, choices=[DELIVERY_NAME])
     parser.add_argument("--version", default=application["version"], choices=[application["version"]])
-    parser.add_argument("--build-number", default="7")
+    parser.add_argument("--build-number", default="8")
     parser.add_argument("--identity", default="-", help="codesign identity; '-' means local ad hoc signing")
     parser.add_argument("--output", type=Path, default=RELEASE_OUTPUT_ROOT)
     parser.add_argument("--packages", type=Path, default=DEFAULT_PACKAGE_ROOT)

@@ -104,6 +104,24 @@ def _register_worker(request_path):
         raise ImportWorkerError("worker_registration_failed", f"无法保存导入进程登记：{exc}") from exc
 
 
+def _check_managed_fiji():
+    """Check the selected generation under the worker lock before splitting any planes."""
+    root = os.environ.get("PROJECT_LEAP_FIJI_ROOT")
+    if not root:  # Standalone imports and older combined runtimes.
+        return
+    from . import maintenance
+    home = os.environ.get("PROJECT_LEAP_HOME")
+    status = maintenance.fiji_status(home) if home else {}
+    selected = (status.get("runtime_descriptor") or {}).get("fiji_root")
+    if status.get("status") != "ready" or selected != root:
+        raise ImportWorkerError("fiji_integrity", maintenance.FIJI_REPAIR_MESSAGE)
+    # The quick inventory alone misses replacements preserving size and mtime.
+    try:
+        maintenance.verify_seed(Path(root), maintenance.FIJI_ID)
+    except (OSError, ValueError, TypeError, maintenance.ComponentError) as exc:
+        raise ImportWorkerError("fiji_integrity", maintenance.FIJI_REPAIR_MESSAGE) from exc
+
+
 def _run(args):
     # Component files are imported only after the worker owns its shared lock.
     from .importer import ImportCancelled, ImportImageError, create_preview, inspect_image, split_image
@@ -143,6 +161,9 @@ def _run(args):
                 raise ImportImageError("source_directory_read_only", "result_path 必须位于原图目录之外。")
             result_path = candidate
             cancel_path = Path(request.get("cancel_path", Path(args.request).parent / "cancel.request"))
+            _check_managed_fiji()
+            if cancelled or cancel_path.exists():
+                raise ImportCancelled()
             def progress(event):
                 nonlocal sequence
                 sequence += 1

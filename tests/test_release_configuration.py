@@ -60,7 +60,7 @@ class ReleaseConfigurationTests(unittest.TestCase):
                          self.settings["module_repositories"])
 
     def test_current_module_versions_match_catalog_and_package_targets(self):
-        expected = {"project-leap-2d": "1.1.2", "cell-counting": "1.0.1"}
+        expected = {"project-leap-2d": "1.1.3", "cell-counting": "1.0.1"}
         self.assertEqual(MODULE_VERSIONS, expected)
         self.assertEqual({m["id"]: m["version"] for m in modules.list_modules()}, expected)
         assets = self.settings["components"]["assets"]
@@ -144,7 +144,7 @@ class ReleaseConfigurationTests(unittest.TestCase):
         bundle = mock.Mock()
         environment = {"LEAP_BUILD_ROOT": str(root), "LEAP_BUILD_NAME": "Project Leap",
                        "LEAP_BUILD_DISPLAY_NAME": "Project Leap", "LEAP_BUILD_VERSION": self.settings["application"]["version"],
-                       "LEAP_BUILD_NUMBER": "7", "LEAP_SIGN_IDENTITY": "-"}
+                       "LEAP_BUILD_NUMBER": "8", "LEAP_SIGN_IDENTITY": "-"}
         with mock.patch.dict(os.environ, environment), mock.patch.object(sys, "path", list(sys.path)):
             runpy.run_path(str(ROOT / "tools/build/project_leap.spec"), init_globals={
                 "Analysis": analysis, "PYZ": mock.Mock(), "EXE": mock.Mock(),
@@ -160,12 +160,25 @@ class ReleaseConfigurationTests(unittest.TestCase):
         from leap_desktop.version import application_build, application_version
         self.assertEqual(plist["CFBundleVersion"], application_build())
         self.assertEqual(plist["CFBundleShortVersionString"], application_version())
-        self.assertEqual(application_version(), "1.0.1")
+        self.assertEqual(application_version(), "1.0.2")
+        self.assertEqual(application_build(), "8")
         payload = [Path(source).relative_to(ROOT / "app/leap_desktop").as_posix()
                    for source, destination in analysis.call_args.kwargs["datas"]
                    if destination.startswith("app/leap_desktop")]
         self.assertEqual(set(payload), APP_FILES)
         self.assertEqual(len(payload), 44)
+
+    def test_frozen_version_and_build_are_read_from_bundle(self):
+        from leap_desktop.version import application_build, application_version
+        contents = self.root / "Project Leap.app/Contents"
+        executable = contents / "MacOS/Project Leap"
+        executable.parent.mkdir(parents=True)
+        (contents / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleShortVersionString": "9.8.7", "CFBundleVersion": "4321"}))
+        with mock.patch.object(sys, "frozen", True, create=True), \
+             mock.patch.object(sys, "executable", str(executable)):
+            self.assertEqual(application_version(), "9.8.7")
+            self.assertEqual(application_build(), "4321")
 
     def test_executed_spec_rejects_stale_component_configuration(self):
         self.component_path.write_text(json.dumps(dict(self.components, public_key="")))

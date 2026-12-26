@@ -20,14 +20,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tools.refinement_ui_probe import QtUiHarness
-from PySide6.QtCore import QObject, Property, Qt, QUrl
+from PySide6.QtCore import QObject, Property, QProcess, Qt, QUrl
 from PySide6.QtGui import QColor, QFont, QImage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from leap_desktop import modules
 from leap_desktop.controller import Controller, WorkerContext
-from leap_desktop.paths import AppPaths
+from leap_desktop.paths import AppPaths, write_json
+from leap_desktop.run_details import RunDetails
 import shiboken6
 
 
@@ -171,7 +172,34 @@ class FluorescenceImportUiTests(unittest.TestCase):
         self.assertTrue(self.ui.find("fluorescenceChooseImage").isVisible())
         self.assertFalse(self.ui.warnings)
 
-    def test_controls_respect_busy_review_maintenance_and_existing_jobs(self):
+    def test_successful_completion_returns_to_empty_import_controls(self):
+        run = self.backend.paths.runs / "synthetic-completion"
+        run.mkdir()
+        job = {"id": run.name, "run_id": run.name, "module_id": modules.DEFAULT_MODULE_ID,
+               "name": "Synthetic source.tif", "source": str(self.source), "status": "running"}
+        self.configure(status="running", busy=True, job=job)
+        self.backend._run_dir = run
+        self.backend._session.run_details = RunDetails(job, live=True)
+        self.backend._worker_context = WorkerContext(modules.DEFAULT_MODULE_ID, run.name)
+        self.backend._process_kind = "analysis"
+        write_json(run / "job.json", job)
+        write_json(run / "outcome.json", {"status": "completed", "run_id": run.name})
+        with patch.object(self.backend, "_try_task_cleanup"), \
+                patch.object(self.backend, "_resume_storage_refresh"):
+            self.backend._process_finished(0, QProcess.ExitStatus.NormalExit)
+            self.refresh()
+        self.assertEqual(self.backend.status, "idle")
+        self.assertTrue(self.ui.find("fluorescenceChooseImage").isVisible())
+        self.assertFalse(self.ui.find("fluorescenceRemoveImage").isVisible())
+        self.assertFalse(self.ui.find("fluorescenceChangeImage").isVisible())
+        self.assertEqual(self.source.read_bytes(), self.source_before)
+        self.assertFalse(self.preview.exists())
+        saved = json.loads((run / "job.json").read_text())
+        self.assertEqual(saved["status"], "completed")
+        self.assertIn("run_details", saved)
+        self.assertFalse(self.ui.warnings)
+
+    def test_controls_respect_busy_review_maintenance_and_retained_terminal_jobs(self):
         for status in ("inspecting", "importing", "running", "cancelling"):
             with self.subTest(status=status):
                 self.configure(status=status, busy=True)
@@ -180,6 +208,7 @@ class FluorescenceImportUiTests(unittest.TestCase):
         self.configure(status="waiting_review")
         self.assertFalse(self.ui.find("fluorescenceRemoveImage").isEnabled())
         self.assertFalse(self.ui.find("fluorescenceChangeImage").isEnabled())
+        # Completed inputs remain guarded until process/summary finalization releases them.
         for status in ("completed", "failed", "cancelled"):
             with self.subTest(job_status=status):
                 self.configure(status=status, job={"id": "retained-job", "module_id": modules.DEFAULT_MODULE_ID})

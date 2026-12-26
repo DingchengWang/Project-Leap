@@ -1,3 +1,3 @@
 """Project Leap desktop application and lightweight worker interfaces."""
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"

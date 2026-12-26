@@ -163,6 +163,18 @@ class NativeStyleTests(unittest.TestCase):
         self.assertEqual(state["modulesHeading"], "功能模块")
         self.assertNotIn("subtitle", state)
 
+    def test_runtime_fault_and_fiji_damage_have_distinct_status_labels(self):
+        backend = Backend()
+        module = backend.installedModules[0]
+        module.update(status="ready", hasError=True, faultMessage="A failed run")
+        nav = navigation_state(backend)["modules"][0]
+        self.assertEqual(nav["statusLabel"], "上次运行异常")
+        self.assertEqual(nav["tooltip"], "A failed run")
+        module.update(status="damaged", dependency_error="fiji", message="Missing Fiji")
+        nav = navigation_state(backend)["modules"][0]
+        self.assertEqual(nav["statusLabel"], "Fiji 需要修复")
+        self.assertIn("Missing Fiji", nav["tooltip"])
+
     def test_healthy_module_has_a_visible_ready_status(self):
         state = navigation_state(Backend())
         self.assertFalse(state["modules"][0]["hasError"])

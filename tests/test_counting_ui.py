@@ -1023,6 +1023,10 @@ class CountingUiTests(unittest.TestCase):
             click_check()
             self.ui.press_navigation("page:analysis")
             self.assertTrue(self.ui.find("countCanvas").isEnabled())
+            # Switching back from a scrolled Settings page can precede Qt's
+            # final viewport/layout pass. Wait for an actual clickable button.
+            self.ui.wait_until(lambda: self.ui.in_view(self.ui.find("countAddMode"))
+                               and self.ui.find("countAddMode").isEnabled())
             self.ui.click("countAddMode")
             self.click_point(105, 125)
             self.assertEqual(editor.total, count + 1)

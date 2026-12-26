@@ -387,7 +387,7 @@ class ControllerContractTests(unittest.TestCase):
 
     def test_new_fluorescence_job_uses_descriptive_report_in_result_and_history(self):
         run, record = self._saved_running_job("analysis")
-        record.update(module_id="project-leap-2d", app_version="1.0.1")
+        record.update(module_id="project-leap-2d", app_version=self.controller._app_version)
         paths.write_json(run / "job.json", record)
         self.controller._load_jobs()
         folder = run / "workspace/Result"
@@ -406,6 +406,10 @@ class ControllerContractTests(unittest.TestCase):
         self.assertIn(expected.name, [item["name"] for item in self.controller.resultInfo["artifacts"]])
         self.assertTrue(expected.read_text().startswith("Astrocyte Fluorescence Intensity Report\n"))
         self.assertFalse(engine_report.exists())
+        self.controller._finish_detail_observation("project-leap-2d", run.name)
+        self.assertEqual(self.controller.status, "idle")
+        self.controller.selectJob(run.name)
+        self.assertIn(expected.name, [item["name"] for item in self.controller.resultInfo["artifacts"]])
 
     def test_reconnect_live_analysis_then_load_committed_outcome(self):
         run, record = self._saved_running_job("analysis")
@@ -427,7 +431,8 @@ class ControllerContractTests(unittest.TestCase):
             with patch.object(self.controller, "_matches_process", return_value=False):
                 self.controller._poll()
             self.assertFalse(self.controller.busy)
-            self.assertEqual(self.controller.status, "completed")
+            self.controller._finish_detail_observation("project-leap-2d", run.name)
+            self.assertEqual(self.controller.status, "idle")
             self.assertEqual(json.loads((run / "job.json").read_text())["status"], "completed")
             self.assertEqual((results / "IHC_2D_Analysis_Report.txt").read_text(), "committed fixture")
             with maintenance.component_maintenance_lock(self.paths.home):
@@ -904,7 +909,9 @@ os._exit(0)
         self.controller._mark_module_fault("previous transient failure")
         paths.write_json(run / "outcome.json", {"status": "completed", "message": "saved"})
         self.controller._process_finished(0, QProcess.ExitStatus.NormalExit)
-        self.assertEqual(self.controller.status, "completed")
+        self.controller._finish_detail_observation("project-leap-2d", run.name)
+        self.assertEqual(self.controller.status, "idle")
+        self.assertEqual(json.loads((run / "job.json").read_text())["status"], "completed")
         self.assertEqual(self.controller._module_faults, {})
 
     def test_technical_failure_sets_fault_and_successful_repair_clears_it(self):

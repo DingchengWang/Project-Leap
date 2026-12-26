@@ -44,6 +44,20 @@ MODULE_VERSION_REVIEW = {
         "78b72441b14126a766fc479e332dbb7f61fd9dce94160c20f6492667cacdb6e3",
         "56eae344f7248e798f7727ea98f7be50afb17e1b19b4aaebdef281ad1b6d459c"),
 }
+# Build 8, fluorescence 1.1.3. Reviewed against the shipped 1.1.2 engine.
+# Only the managed Java environment and launcher arguments changed. Reconstruct
+# the prior bytes below so neither historical baseline nor algorithm pins move.
+FIJI_LAUNCH_REVIEW = {
+    "engine/project_leap_2d/desktop_paths.py": (
+        "db5fd1a175ddfe87693f404f46de81c9a651adc0aa73fb2f19770dfe03b150dd",
+        "e61001204599b746da54c1c32698e7f2d3ef449fbb887de88b9a806dad4c6aa5"),
+    "engine/project_leap_2d/fiji_review/cell_edit_fiji_bridge.py": (
+        "fce4f6cca719dac982b6f0945a552d6aa67af1000452eb2c9a92c146e1daecc9",
+        "35227209257197ad5d71788a41c789bec3c7ce1a00624f85172ea5090b539615"),
+    "engine/project_leap_2d/fiji_review/fiji_launcher.py": (
+        "19163d6301127d3ac1ea39306d97d4556f97e64d230a4aade467e56253b3805d",
+        "e69561769f7e7ed7b185c6a3244e383af68cdd7c473375cd6c98bd3cef637b5e"),
+}
 PERFORMANCE_REVIEW = {
     # Reuse occupied Z indices, footprint areas and membership masks.
     "engine/leap_cell_counting/native_recovery.py": (
@@ -210,13 +224,13 @@ def scientific_source_contract(sources, baseline_evidence, adapter_evidence, pru
     # Reconstruct the pre-optimization inventory before checking its full digest.
     # This also covers counting, which is outside the historical fluorescence baseline.
     previous = {path: value for path, value in sources.items() if path.startswith("engine/")}
-    for path, (before, after) in {**PERFORMANCE_REVIEW, **MODULE_VERSION_REVIEW}.items():
+    for path, (before, after) in {**PERFORMANCE_REVIEW, **MODULE_VERSION_REVIEW, **FIJI_LAUNCH_REVIEW}.items():
         if previous.get(path) != after:
-            problems.append("Unexpected optimized engine source: " + path)
+            problems.append("Unexpected reviewed engine source: " + path)
         previous[path] = before
         if path.startswith("engine/project_leap_2d/"):
             if expected.get(path) != before:
-                problems.append("Unexpected performance review base: " + path)
+                problems.append("Unexpected engine review base: " + path)
             expected[path] = after
     encoded = json.dumps(previous, sort_keys=True, separators=(",", ":")).encode()
     if hashlib.sha256(encoded).hexdigest() != PRE_OPTIMIZATION_ENGINE_SHA256:
@@ -230,6 +244,7 @@ def scientific_source_contract(sources, baseline_evidence, adapter_evidence, pru
             "reviewed_adapter_files": sorted(changes), "baseline_sha256": baseline_evidence.get("sha256"),
             "engineering_manifest_sha256": adapter_evidence.get("sha256"),
             "module_version_files": sorted(MODULE_VERSION_REVIEW),
+            "fiji_launch_files": sorted(FIJI_LAUNCH_REVIEW),
             "performance_review_files": sorted(PERFORMANCE_REVIEW),
             "pre_optimization_engine_sha256": PRE_OPTIMIZATION_ENGINE_SHA256,
             "production_engineering_files": sorted(pruning_changes),
@@ -630,10 +645,10 @@ def verify(app, build_report, output, packages=None, expected_build=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path)
-    parser.add_argument("--build-report", type=Path, default=ROOT / "build/release-1.0.1/build-report.json")
+    parser.add_argument("--build-report", type=Path, default=ROOT / "build/release-1.0.2/build-report.json")
     parser.add_argument("--expected-build", help="Require this exact positive build number; use 1 for the first public release")
     parser.add_argument("--packages", type=Path, help="Explicit offline package directory; defaults to app sibling")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/release-1.0.1/bundle-verification.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/release-1.0.2/bundle-verification.json")
     args = parser.parse_args()
     if args.expected_build is not None and (not args.expected_build.isascii()
             or not args.expected_build.isdecimal() or int(args.expected_build) < 1):

@@ -2,6 +2,11 @@
   "schema_version": 1,
   "language": "es",
   "messages": {
+    "正在准备 Fiji 审核窗口，请稍候。": "Preparando las ventanas de revisión de Fiji…",
+    "Fiji 尚未准备好审核窗口。请从程序坞检查 Fiji，分析期间请勿更新。": "Las ventanas de revisión tardan en abrirse. Comprueba Fiji en el Dock y aplaza las actualizaciones hasta que termine el análisis.",
+    "未能将 Fiji 审核窗口切换到前台，请从程序坞打开 Fiji。": "No se pudieron mostrar las ventanas de revisión en primer plano. Selecciona Fiji en el Dock.",
+    "上次运行异常": "Falló la última ejecución",
+    "Fiji 需要修复": "Reparar Fiji",
     "已配置的应用数据目录或身份标记不存在，请恢复该目录后重新启动。": "Falta la carpeta de datos configurada de la aplicación o su marcador de identidad. Restaure la carpeta y reinicie la aplicación.",
     "应用原生组件需要有效的应用程序包。": "Los componentes nativos requieren un paquete de aplicación válido.",
     "应用存储迁移组件缺少必要接口。": "El componente de migración del almacenamiento carece de una interfaz necesaria.",

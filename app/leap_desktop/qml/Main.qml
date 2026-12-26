@@ -53,8 +53,25 @@ ApplicationWindow {
     readonly property bool metadataReady: window.hasImage && !window.needsSeriesSelection && backend.imageInfo.channel_count > 0
     property bool jobSelectionMode: false
     property var selectedJobIds: []
+    // Repeater delegates are replaced when another task reports progress.
+    // Keep the user's expansion on the stable window, scoped to the selected job.
+    property string expandedJobRunDetailsId: ""
+    readonly property string currentJobId: backend.selectedJobId
+    readonly property string currentModuleId: backend.activeModuleId
+    onCurrentJobIdChanged: {
+        if (expandedJobRunDetailsId !== currentJobId) expandedJobRunDetailsId = ""
+    }
+    onCurrentModuleIdChanged: expandedJobRunDetailsId = ""
     readonly property bool jobDeletionEnabled: backend.canDeleteJobs && !backend.maintenanceBusy
 
+    function toggleJobRunDetails(jobId) {
+        if (jobId !== backend.selectedJobId) return
+        if (expandedJobRunDetailsId === jobId) expandedJobRunDetailsId = ""
+        else {
+            expandedJobRunDetailsId = jobId
+            backend.loadJobRunDetails(jobId)
+        }
+    }
     function jobIsSelected(jobId) { return selectedJobIds.indexOf(jobId) >= 0 }
     function toggleJobSelection(jobId) {
         var ids = selectedJobIds.slice()
@@ -70,6 +87,8 @@ ApplicationWindow {
         var existingIds = backend.jobs.map(function(job) { return job.id })
         var remaining = selectedJobIds.filter(function(id) { return existingIds.indexOf(id) >= 0 })
         if (remaining.length !== selectedJobIds.length) selectedJobIds = remaining
+        if (expandedJobRunDetailsId && existingIds.indexOf(expandedJobRunDetailsId) < 0)
+            expandedJobRunDetailsId = ""
         if (existingIds.length === 0) jobSelectionMode = false
     }
     onCurrentPageChanged: {
@@ -78,6 +97,7 @@ ApplicationWindow {
     Connections {
         target: backend
         function onChanged() { window.retainExistingJobSelections() }
+        function onJobsChanged() { window.retainExistingJobSelections() }
         function onCountingReviewStorageConfirmationRequested(jobId) {
             releaseDialog.plan = backend.countingReviewStoragePlan
             if (releaseDialog.plan.job_id === jobId) releaseDialog.open()
@@ -547,6 +567,8 @@ ApplicationWindow {
                                                 UI.JobDetails {
                                                     job: backend.resultInfo
                                                     controller: backend
+                                                    runDetailsExpanded: window.expandedJobRunDetailsId === job.jobId
+                                                    onRunDetailsToggleRequested: window.toggleJobRunDetails(job.jobId)
                                                 }
                                             }
                                         }
@@ -613,6 +635,14 @@ ApplicationWindow {
                                 }
                                 Rectangle { Layout.fillWidth: true; height: 1; color: UI.Theme.border }
                                 Text { visible: !!moduleCard.modelData.message; text: moduleCard.modelData.message || ""; color: moduleCard.modelData.hasError ? UI.Theme.error : UI.Theme.textSecondary; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                Text {
+                                    visible: moduleCard.modelData.status === "ready" && !!moduleCard.modelData.faultMessage
+                                    text: qsTr("上次运行异常") + " · " + (moduleCard.modelData.faultMessage || "")
+                                    color: UI.Theme.warning
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                    Layout.fillWidth: true
+                                }
                                 UI.ActivityBar { objectName: "maintenanceProgress_" + moduleCard.modelData.id; active: moduleCard.maintenanceActive; Layout.fillWidth: true; progress: backend.maintenanceProgress }
                                 Flow {
                                     Layout.fillWidth: true

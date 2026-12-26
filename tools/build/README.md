@@ -1,6 +1,6 @@
 # Project Leap 构建说明
 
-公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前主程序构建目标为 **v1.0.1**，镜像文件名为 `Project-Leap-1.0.1-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
+公开主程序 DMG 包含 **Project Leap.app** 和 Applications 链接，用户安装后在应用内下载分析模块。当前主程序构建目标为 **v1.0.2**，镜像文件名为 `Project-Leap-1.0.2-macOS-arm64.dmg`，运行于 Apple Silicon / macOS 27 或更高版本。下文说明如何装配源码、准备依赖、构建主程序并验证产物；完整离线交付见文末。
 
 已发布的 DMG、组件归档和签名文件保持原样。每次新构建使用独立输出目录，发布文件名称及下载地址由 [`release-settings.json`](release-settings.json) 确定。
 
@@ -16,7 +16,7 @@ python3 tools/assemble_sources.py \
 cd ../../build/source-candidate
 ```
 
-本版锁定荧光模块 [v1.1.2](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/tree/0eb9dba9da80c03e4bc05d1445a4f718dba9e586) 和细胞计数模块 [v1.0.1](https://github.com/DingchengWang/Project-Leap-Cell-Counting/tree/3aa73f098152af728c882d31dab1e725298023ba)。装配后核对 `.source-assembly.json` 中三个仓库的提交。荧光候选排序测试还使用旧脚本包中的一份固定源码作为对照。该文件只供测试读取，不会打入主程序或分析模块。
+本版锁定荧光模块 v1.1.3（本地提交 `711e0e621051844d23bb37518a712dca6c272eaf`） 和细胞计数模块 [v1.0.1](https://github.com/DingchengWang/Project-Leap-Cell-Counting/tree/3aa73f098152af728c882d31dab1e725298023ba)。装配后核对 `.source-assembly.json` 中三个仓库的提交。荧光候选排序测试还使用旧脚本包中的一份固定源码作为对照。该文件只供测试读取，不会打入主程序或分析模块。
 
 后续命令均在该装配目录执行。运行环境、原生依赖、组件包和应用在这里准备；三个源码仓库及保留的交付文件作为只读输入。构建需要 Apple Command Line Tools 中的 clang、swiftc、codesign、iconutil、hdiutil 和 ditto，并需要足够的暂存空间。
 
@@ -44,16 +44,16 @@ runtime/ui-env/bin/python native/embed_sparkle.py --verify-vendor
 
 先使发布配置中的版本、归档名和下载 URL 对应本次发行。构建器会核对 `tools/build/release-settings.json` 与客户端的 `app/leap_desktop/release-config.json`，并将主程序更新源及公钥写入应用。
 
-以下命令构建 **v1.0.1**。构建号写入应用的 `CFBundleVersion`，显示版本写入 `CFBundleShortVersionString`。后续公开构建号必须高于已验签的线上 appcast 中的最大值，即使显示版本变化也不重置。`application.first_public_build` 只标识首次公开构建。
+以下命令构建 **v1.0.2**。构建号写入应用的 `CFBundleVersion`，显示版本写入 `CFBundleShortVersionString`。后续公开构建号必须高于已验签的线上 appcast 中的最大值，即使显示版本变化也不重置。`application.first_public_build` 只标识首次公开构建。
 
 将 `LEAP_PACKAGES` 指向独立的组件包工作副本，将 `LEAP_OUTPUT` 指向新的输出目录。不要把历史发行目录用作工作副本。
 
 ```sh
 LEAP_SETTINGS=tools/build/release-settings.json
-LEAP_PACKAGES=../release-1.0.1/build-7-public/packages
-LEAP_OUTPUT=../release-1.0.1/build-7-public
+LEAP_PACKAGES=../release-1.0.2/build-8-public/packages
+LEAP_OUTPUT=../release-1.0.2/build-8-public
 LEAP_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["application"]["version"])' "$LEAP_SETTINGS")"
-LEAP_BUILD_NUMBER=7
+LEAP_BUILD_NUMBER=8
 
 runtime/ui-env/bin/python tools/build_app.py \
   --version "$LEAP_VERSION" \
@@ -126,7 +126,7 @@ runtime/ui-env/bin/python tools/verify_app_bundle.py \
 
 源码与构建输入的审核记录保存在 `artifacts/project-leap-final-refinement/baseline`、`artifacts/prototype-d/baseline` 和 `artifacts/release-1.0.0/engineering-pruning.json`。荧光科学完整性由 `artifacts/prototype-c/baseline/source-sha256.json` 的原始 95 文件基线及两处适配清单约束，验证器核对审核后的精确哈希。
 
-v1.0.1 沿用原 bundle ID，默认数据目录为 `Project Leap Support`，独立设置目录为 `Project Leap Settings`。升级时核对旧目录归属及互相绑定关系，迁移经过验证的默认目录并保留用户自定义位置。应用、交付文件夹和磁盘卷名统一使用 Project Leap。原生界面保留 SwiftUI 容器布局，玻璃选择组使用 AppKit；运行时只依赖系统 Swift。
+v1.0.2 沿用原 bundle ID，默认数据目录为 `Project Leap Support`，独立设置目录为 `Project Leap Settings`。升级时核对旧目录归属及互相绑定关系，迁移经过验证的默认目录并保留用户自定义位置。应用、交付文件夹和磁盘卷名统一使用 Project Leap。原生界面保留 SwiftUI 容器布局，玻璃选择组使用 AppKit；运行时只依赖系统 Swift。
 
 ### 计数原生统计库
 
@@ -142,7 +142,7 @@ runtime/ui-env/bin/python tools/build_counting_stats.py --output ../native-count
 
 ## 5. 可选：完整离线交付
 
-需要离线安装时，在新的输出目录构建，并将主程序构建命令的 `--main-only-dmg` 改为 `--dmg`。该选项生成 `Project Leap V1.0.1.dmg`，内容为：
+需要离线安装时，在新的输出目录构建，并将主程序构建命令的 `--main-only-dmg` 改为 `--dmg`。该选项生成 `Project Leap V1.0.2.dmg`，内容为：
 
 ```text
 Project Leap/

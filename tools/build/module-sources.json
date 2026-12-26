@@ -3,7 +3,7 @@
   "modules": {
     "fluorescence": {
       "repository": "DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis",
-      "commit": "0eb9dba9da80c03e4bc05d1445a4f718dba9e586",
+      "commit": "711e0e621051844d23bb37518a712dca6c272eaf",
       "export_files": [
         "Project Leap 2D V1.0.1/Analysis Package/project_leap_2d/segmentation/candidate_selection.py",
         "artifacts/prototype-c/baseline/completion-from-b.json",

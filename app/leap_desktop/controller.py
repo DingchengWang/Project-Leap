@@ -57,6 +57,7 @@ class WorkbenchSession:
     event_offset: int = 0
     console_offset: int = 0
     fiji_pid: int | None = None
+    fiji_started_at: float | None = None
     owned_processes: dict = field(default_factory=dict)
     recovered_task: bool = False
     run_details: RunDetails | None = None
@@ -319,7 +320,8 @@ class Controller(QObject):
     activeModuleId = Property(str, lambda self: self._active_module_id, notify=changed)
     activeModuleName = Property(str, lambda self: self._module_name(self._active_module_id), notify=changed)
     activeModuleInputPage = Property(str, lambda self: self._module_definition(self._active_module_id).get("input_page", ""), notify=changed)
-    fijiAvailable = Property(bool, lambda self: bool(self._active_session.fiji_pid), notify=changed)
+    fijiAvailable = Property(bool, lambda self: bool(self._active_session.fiji_pid)
+                             and self._active_session.status == "waiting_review", notify=changed)
     componentInfo = Property("QVariantMap", lambda self: self._localized_item(self._component_info), notify=changed)
     resultInfo = Property("QVariantMap", lambda self: self._localized_item(self._active_session.result_info), notify=changed)
     logText = Property(str, lambda self: self._active_session.log_text, notify=logChanged)
@@ -542,7 +544,8 @@ class Controller(QObject):
         return {"moduleId": context.module_id, "moduleName": self._module_name(context.module_id),
                 "runId": context.run_id or "", "status": session.status,
                 "stage": self.locale.translate(session.stage), "message": self.locale.translate(session.message),
-                "progress": session.progress, "fijiAvailable": bool(session.fiji_pid)}
+                "progress": session.progress,
+                "fijiAvailable": bool(session.fiji_pid) and session.status == "waiting_review"}
 
     def _parameters_locked(self):
         return bool(self.restartCountdownActive or self._update_restart_authorized
@@ -653,7 +656,11 @@ class Controller(QObject):
             identifier = job["module_id"]
             group = groups.setdefault(identifier, {"moduleId": identifier,
                      "moduleName": self._module_name(identifier), "installed": False, "jobs": []})
-            group["jobs"].append(self._localized_item(job))
+            # Only expose fields used by the history rows. In particular, a
+            # worker's progress text must not invalidate every preview Loader.
+            row = {key: job[key] for key in ("id", "name", "created_at", "module_id", "status", "count")
+                   if key in job}
+            group["jobs"].append(self._localized_item(row))
         return list(groups.values())
 
     @Slot(str)
@@ -793,12 +800,20 @@ class Controller(QObject):
         self._append_log("".join(lines), observe=False)
 
     def _finish_detail_observation(self, module_id, run_id):
-        """Drain a finished run in bounded turns; never drive its task state."""
+        """Persist final observations before releasing a completed workbench."""
         if self._closing:
             return
-        session = self._session_for(module_id)
-        if (not session.job or session.job["id"] != run_id or session.details_finalized
-                or not session.run_details or not session.run_details.live):
+        session = self._sessions.get(module_id)
+        if (session is None or not session.job or session.job["id"] != run_id
+                or session.job.get("module_id", module_id) != module_id):
+            return
+        if session.details_finalized:
+            self._reset_completed_fluorescence(module_id, run_id, session)
+            return
+        if (not session.run_details or session.run_details.run_id != run_id
+                or session.run_details.module_id != module_id
+                or (not session.run_details.live
+                    and not (module_id == "project-leap-2d" and session.status == "completed"))):
             return
         with self._in_session(module_id):
             console_error = False
@@ -823,10 +838,13 @@ class Controller(QObject):
                 self._persist_detail_summary(session)
                 if module_id == self._active_module_id:
                     self.runDetailsChanged.emit()
+                self._reset_completed_fluorescence(module_id, run_id, session)
 
     def _persist_detail_summary(self, session):
         details = session.run_details
-        if not session.job or not details or not details.live or session.details_finalized:
+        if (not session.job or not details or session.details_finalized
+                or (not details.live
+                    and not (session.module_id == "project-leap-2d" and session.status == "completed"))):
             return
         details.job(session.job)
         session.job["run_details"] = details.persisted()
@@ -1033,7 +1051,9 @@ class Controller(QObject):
                 self._use_lock = maintenance.component_use_lock(self.paths.home)
                 self._use_lock.__enter__()
                 self._busy = True
-                self._status = "waiting_review" if self._fiji_pid else "running"
+                # A launcher PID may exist long before the reviewer is ready.
+                if not self._fiji_pid or self._status != "waiting_review":
+                    self._status = "running"
                 self._message = "已重新连接仍在运行的任务。"
             elif outcome.exists():
                 self._process_kind = "analysis"
@@ -1621,7 +1641,7 @@ class Controller(QObject):
                         self._read_events()
                     self._finish("cancelled", "本次分析已取消，输入副本保留。")
                     if self._job:
-                        self._show_job(self._job)
+                        self._show_finished_job(self._job)
                     self.changed.emit()
                     return
             if exit_status == QProcess.ExitStatus.CrashExit and not was_cancelling:
@@ -1664,6 +1684,15 @@ class Controller(QObject):
                 result = json.loads((self._run_dir / "import-result.json").read_text())
                 if was_cancelling or result.get("status") == "cancelled":
                     self._finish("cancelled", "本次分析已取消，输入副本保留。")
+                elif result.get("error_code") == "fiji_integrity":
+                    module_id = self._session.module_id
+                    state = dict(self._module_states.get(module_id, self._component_info),
+                                 status="damaged", runtime_descriptor=None,
+                                 dependency_error=maintenance.FIJI_ID, message=maintenance.FIJI_REPAIR_MESSAGE)
+                    self._module_states[module_id] = state
+                    if module_id == self._active_module_id:
+                        self._component_info = state
+                    self._failed(maintenance.FIJI_REPAIR_MESSAGE)
                 elif result.get("status") != "completed" or exit_code:
                     self._failed(result.get("message", "图像导入失败。"))
                 else:
@@ -1696,7 +1725,7 @@ class Controller(QObject):
                     self._finish("waiting_review", "自动计数完成，可增删编号并确认保存。")
                     self._open_counting_analysis(analysis)
                     self._append_detail_updates()
-                    self._show_job(self._job)
+                    self._show_finished_job(self._job)
                     self.changed.emit()
                     return
                 if outcome.get("error_code") == "engine_check_stopped":
@@ -1716,7 +1745,7 @@ class Controller(QObject):
                 elif status == "completed":
                     self._clear_module_fault(self._job.get("module_id", self._active_module_id))
                 self._finish(status, messages.get(status, outcome.get("message", "分析未完成。")))
-                self._show_job(self._job)
+                self._show_finished_job(self._job)
         except (OSError, ValueError, KeyError, RuntimeError) as exc:
             if not was_cancelling and (kind == "analysis" or (kind == "inspect" and not inspection_reported_failure)):
                 self._mark_module_fault(str(exc))
@@ -1785,7 +1814,13 @@ class Controller(QObject):
                         self._owned_processes[pid] = record
                         if event.get("process_type") == "fiji":
                             self._fiji_pid = pid if event.get("process_status") != "exited" else None
+                            self._session.fiji_started_at = time.monotonic() if self._fiji_pid else None
+                            if self._fiji_pid and self._status == "running":
+                                self._stage = "启动 Fiji"
+                                self._message = "正在准备 Fiji 审核窗口，请稍候。"
+                                self._progress = -1.0
                 elif kind == "review_ready":
+                    self._session.fiji_started_at = None
                     if self._status != "cancelling":
                         counting = (self._job or {}).get("module_id") == "cell-counting"
                         self._status, self._stage = "waiting_review", "等待计数确认" if counting else "等待 Fiji 审核"
@@ -1826,6 +1861,14 @@ class Controller(QObject):
         if self._process_kind == "analysis":
             try:
                 if self._read_events():
+                    self.changed.emit()
+                # Advise once, without changing the manual review time limit,
+                # restarting Fiji, or moving focus away from the reviewer.
+                start = self._session.fiji_started_at
+                if (start is not None and self._fiji_pid and self._status == "running"
+                        and time.monotonic() - start >= 60):
+                    self._session.fiji_started_at = None
+                    self._message = "Fiji 尚未准备好审核窗口。请从程序坞检查 Fiji，分析期间请勿更新。"
                     self.changed.emit()
             except (OSError, ValueError) as exc:
                 self._append_log("状态读取：" + str(exc) + "\n")
@@ -1883,7 +1926,7 @@ class Controller(QObject):
             self._cleanup_pending = None
             self._commit_finish(status, message)
             if self._job:
-                self._show_job(self._job)
+                self._show_finished_job(self._job)
         elif time.monotonic() - started >= 5.0:
             self._signal_owned(remaining, signal.SIGKILL)
         self.changed.emit()
@@ -2079,15 +2122,45 @@ class Controller(QObject):
                 return
             if self._counting.close():
                 self._pending_cleanup_ids.add(identifier)
-                self._remove_input_preview(self._session)
-                self._sessions["cell-counting"] = WorkbenchSession("cell-counting")
-                if self._pending_image_module_id == "cell-counting":
-                    self._pending_image = self._pending_image_module_id = None
-                self._reset_log()
+                self._reset_workbench_session(self._session, identifier)
             else:
                 self._message = self._counting.raw_message
             self.changed.emit()
             self._try_task_cleanup()
+
+    def _reset_completed_fluorescence(self, module_id, identifier, session):
+        if (self._closing or module_id != "project-leap-2d"
+                or self._sessions.get(module_id) is not session
+                or not session.job or session.job.get("module_id", module_id) != module_id
+                or session.job.get("id") != identifier or session.status != "completed"
+                or session.job.get("status") != "completed" or not session.details_finalized
+                or not session.run_details or session.run_details.run_id != identifier
+                or session.run_details.module_id != module_id):
+            return
+        context = self._worker_context
+        if ((self._busy or self._process_kind or self._cleanup_pending)
+                and (context is None or context.module_id == module_id)):
+            return
+        self._reset_workbench_session(session, identifier)
+        self.changed.emit()
+
+    def _reset_workbench_session(self, session, completed_identifier):
+        """Detach inputs without closing another explicitly selected history row."""
+        replacement = WorkbenchSession(session.module_id)
+        if session.selected_job_id and session.selected_job_id != completed_identifier:
+            replacement.selected_job_id = session.selected_job_id
+            replacement.result_info = session.result_info
+        self._remove_input_preview(session)
+        self._sessions[session.module_id] = replacement
+        if self._pending_image_module_id == session.module_id:
+            self._pending_image = self._pending_image_module_id = None
+        if session.module_id == self._active_module_id:
+            with self._in_session(session.module_id):
+                self._reset_log()
+
+    def _show_finished_job(self, job):
+        if self._selected_job_id in ("", job["id"]):
+            self._show_job(job)
 
     def _show_job(self, job):
         self._result_info = self._result_for_job(job)
@@ -2131,7 +2204,9 @@ class Controller(QObject):
     @Slot()
     @worker_session
     def showFiji(self):
-        if not self._fiji_pid:
+        context = self._worker_context
+        session = self._session_for(context.module_id) if context else self._active_session
+        if not session.fiji_pid or session.status != "waiting_review":
             return
         ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
         objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
@@ -2141,9 +2216,9 @@ class Controller(QObject):
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         lookup = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int)(("objc_msgSend", objc))
         activate = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(("objc_msgSend", objc))
-        app = lookup(objc.objc_getClass(b"NSRunningApplication"), objc.sel_registerName(b"runningApplicationWithProcessIdentifier:"), int(self._fiji_pid))
-        if app:
-            activate(app, objc.sel_registerName(b"activateWithOptions:"), 2)
+        app = lookup(objc.objc_getClass(b"NSRunningApplication"), objc.sel_registerName(b"runningApplicationWithProcessIdentifier:"), int(session.fiji_pid))
+        if not app or not activate(app, objc.sel_registerName(b"activateWithOptions:"), 2):
+            self._notice("未能将 Fiji 审核窗口切换到前台，请从程序坞打开 Fiji。", "error")
 
     def _maintenance_allowed(self):
         if self._busy or self._maintenance_busy or self._counting.busy or self._update_in_progress():

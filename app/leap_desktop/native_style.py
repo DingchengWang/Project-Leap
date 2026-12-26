@@ -38,11 +38,16 @@ def navigation_state(backend):
     translate = backend.locale.translate
     modules = []
     for item in backend.installedModules:
+        label, tooltip = "已就绪", item["name"]
+        if item.get("hasError"):
+            if item.get("status") == "ready" and item.get("faultMessage"):
+                label, tooltip = "上次运行异常", item["faultMessage"]
+            else:
+                label = "Fiji 需要修复" if item.get("dependency_error") == "fiji" else "需要修复"
+                tooltip = item.get("message", "") + "\n" + translate("请在功能与维护中修复模块。")
         modules.append({"id": item["id"], "name": item["name"],
                         "hasError": bool(item.get("hasError")),
-                        "statusLabel": translate("需要修复") if item.get("hasError") else translate("已就绪"),
-                        "tooltip": (item.get("message", "") + "\n" + translate("请在功能与维护中修复模块。"))
-                        if item.get("hasError") else item["name"]})
+                        "statusLabel": translate(label), "tooltip": tooltip})
     task = backend.runningTask
     active = bool(task or backend.maintenanceBusy)
     return {"workspaceHeading": translate("工作区"),

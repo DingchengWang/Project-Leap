@@ -9,7 +9,8 @@ Surface {
     readonly property var previews: (job.artifacts || []).filter(function(item) { return String(item.kind).toLowerCase() === "png" })
     readonly property var otherArtifacts: (job.artifacts || []).filter(function(item) { return String(item.kind).toLowerCase() !== "png" })
     readonly property bool countingJob: job.moduleId === "cell-counting" || job.module_id === "cell-counting"
-    property bool runDetailsExpanded: false
+    required property bool runDetailsExpanded
+    signal runDetailsToggleRequested()
     objectName: "jobDetails_" + (job.jobId || "")
     spacing: 16
     padding: 20
@@ -160,10 +161,7 @@ Surface {
             text: jobDetails.runDetailsExpanded ? qsTr("收起") : qsTr("展开")
             kind: "subtle"
             compact: true
-            onClicked: {
-                jobDetails.runDetailsExpanded = !jobDetails.runDetailsExpanded
-                if (jobDetails.runDetailsExpanded) jobDetails.controller.loadJobRunDetails(jobDetails.job.jobId)
-            }
+            onClicked: jobDetails.runDetailsToggleRequested()
         }
     }
     Loader {

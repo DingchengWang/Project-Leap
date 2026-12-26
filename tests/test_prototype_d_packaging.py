@@ -365,6 +365,7 @@ __attribute__((visibility("default"))) int leap_counting_stats_u16(void) { retur
         for patch in (mock.patch.object(build, "PRUNING_MANIFEST", pruning_path),
                       mock.patch.object(verifier, "PERFORMANCE_REVIEW", {}),
                       mock.patch.object(verifier, "MODULE_VERSION_REVIEW", {}),
+                      mock.patch.object(verifier, "FIJI_LAUNCH_REVIEW", {}),
                       mock.patch.object(verifier, "PRE_OPTIMIZATION_ENGINE_SHA256", self.engine_hash(sources)),
                       mock.patch.object(verifier, "PRODUCTION_ENGINEERING_REVIEW_SHA256", packages.digest(pruning_path))):
             patch.start()
@@ -374,6 +375,21 @@ __attribute__((visibility("default"))) int leap_counting_stats_u16(void) { retur
     @staticmethod
     def engine_hash(sources):
         return hashlib.sha256(json.dumps(sources, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def test_managed_fiji_review_requires_exact_before_and_after(self):
+        sources, _, _ = self.science_review_fixture()
+        path = "engine/project_leap_2d/desktop_paths.py"
+        after = "a" * 64
+        changed = {**sources, path: after}
+        with mock.patch.object(build, "SCIENCE_BASELINE_ROOT", self.root / "baseline"), \
+                mock.patch.object(verifier, "FIJI_LAUNCH_REVIEW", {path: (sources[path], after)}):
+            self.assertEqual(len(build.scientific_baseline(changed)), 95)
+            for other in (sources, {**changed, path: "b" * 64}):
+                with self.assertRaises(RuntimeError):
+                    build.scientific_baseline(other)
+            with mock.patch.object(verifier, "FIJI_LAUNCH_REVIEW", {path: ("c" * 64, after)}):
+                with self.assertRaises(RuntimeError):
+                    build.scientific_baseline(changed)
 
     def test_performance_review_rejects_partial_mixed_and_extra_changes(self):
         sources, _, _ = self.science_review_fixture()
