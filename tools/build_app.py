@@ -246,6 +246,9 @@ def main():
     run([ui_python, snapshot / "tools/build/make_icon.py", "--svg", snapshot / "app/leap_desktop/assets/icon.svg",
          "--output", snapshot / "tools/build/ProjectLeap.icns"])
     env = os.environ.copy()
+    # Bind the complete delivery to the exact sibling catalog before signing.
+    # A public, app-only build continues to use the authenticated remote feed.
+    env["LEAP_OFFLINE_CATALOG_SHA256"] = package_info["catalog_sha256"] if args.dmg or args.zip else ""
     env.update({"PYINSTALLER_CONFIG_DIR": str(staging / "pyinstaller-cache"),
                 "PYTHONDONTWRITEBYTECODE": "1", "LEAP_BUILD_ROOT": str(snapshot),
                 "LEAP_BUILD_NAME": args.name, "LEAP_BUILD_VERSION": args.version,

@@ -170,7 +170,7 @@ class AppPaths:
     @property
     def release_configuration(self):
         from .release_catalog import load_configuration
-        return load_configuration(self.resources, self.native_library)
+        return load_configuration(self.resources, self.native_library, bundle=self._bundle)
 
     def package_source(self, recorded_source=None):
         """Find an available offline catalog; maintenance verifies package bytes."""

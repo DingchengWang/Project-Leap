@@ -180,6 +180,22 @@ class ReleaseConfigurationTests(unittest.TestCase):
             self.assertEqual(application_version(), "9.8.7")
             self.assertEqual(application_build(), "4321")
 
+    def test_only_complete_deliveries_bind_the_sibling_catalog(self):
+        from leap_desktop.release_catalog import load_configuration, CatalogError
+        app = self.root / "Project Leap.app"
+        (app / "Contents").mkdir(parents=True)
+        info = app / "Contents/Info.plist"
+        for pin in ("", "a" * 64):
+            with mock.patch.dict(os.environ, LEAP_OFFLINE_CATALOG_SHA256=pin):
+                _, bundle = self.execute_spec(ROOT)
+            info.write_bytes(plistlib.dumps(bundle.call_args.kwargs["info_plist"]))
+            config = load_configuration(self.root, self.root / "fixture.dylib", bundle=app)
+            self.assertEqual(config.offline_catalog, (self.root / "Project Leap Packages", pin) if pin else None)
+            self.assertEqual(config.catalog_url, self.settings["components"]["catalog_url"])
+        info.write_bytes(plistlib.dumps({"ProjectLeapOfflineCatalogSHA256": "invalid"}))
+        with self.assertRaises(CatalogError):
+            load_configuration(self.root, self.root / "fixture.dylib", bundle=app)
+
     def test_executed_spec_rejects_stale_component_configuration(self):
         self.component_path.write_text(json.dumps(dict(self.components, public_key="")))
         with self.assertRaisesRegex(ValueError, "component configuration differs"):

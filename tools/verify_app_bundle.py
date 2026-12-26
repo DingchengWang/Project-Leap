@@ -551,6 +551,9 @@ def verify(app, build_report, output, packages=None, expected_build=None):
                                                 report.get("counting_native") if component == "cell-counting" else None)
                        for component, record in report["packages"]["packages"].items()}
     catalog_ok = digest(catalog_path) == report["packages_catalog_sha256"] and catalog == report["packages"]
+    offline_pin = plist.get("ProjectLeapOfflineCatalogSHA256")
+    expected_pin = report["packages_catalog_sha256"] if report.get("dmg") or report.get("zip") else None
+    catalog_ok = catalog_ok and offline_pin == expected_pin
     package_build_path = package_root / "package-build.json"
     package_build = json.loads(package_build_path.read_text())
     package_provenance_matches = bool(
@@ -608,6 +611,7 @@ def verify(app, build_report, output, packages=None, expected_build=None):
               "codesign_exit_code": signature.returncode,
               "codesign_stderr": signature.stderr, "notarized": report["notarized"],
               "packages_directory": str(package_root), "catalog_matches": catalog_ok,
+              "offline_catalog_sha256": offline_pin,
               "package_provenance_matches": package_provenance_matches,
               "archive_set_matches": archive_set_matches, "counting_native_inputs_match": counting_native_inputs_match,
               "packages": package_results}

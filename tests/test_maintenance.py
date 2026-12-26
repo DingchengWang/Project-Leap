@@ -122,6 +122,53 @@ class MaintenanceTests(unittest.TestCase):
             with self.assertRaises(ImportWorkerError):
                 _check_managed_fiji()
 
+    def offline_delivery(self):
+        from leap_desktop.release_catalog import ReleaseConfiguration
+        self.descriptor["component_version"] = m.get_module(m.COMPONENT_ID)["version"]
+        (self.seed / "runtime.json").write_text(json.dumps(self.descriptor))
+        m.build_manifest(self.seed)
+        for name, folder in ((m.COMPONENT_ID, self.seed), (m.FIJI_ID, self.fiji)):
+            archive = self.bundle / (name + ".tar.gz")
+            with tarfile.open(archive, "w:gz") as target:
+                target.add(folder, arcname=".")
+            self.package_catalog["packages"][name] = {
+                "path": archive.name, "bytes": archive.stat().st_size, "sha256": m._digest(archive),
+                "version": json.loads((folder / "runtime.json").read_text())["component_version"],
+                "manifest_sha256": m._digest(folder / m.MANIFEST_NAME)}
+        catalog = self.bundle / "catalog.json"
+        catalog.write_text(json.dumps(self.package_catalog))
+        return ReleaseConfiguration("https://release-fixture.invalid/catalog.json", "fixture",
+                                    offline_catalog=(self.bundle, m._digest(catalog)))
+
+    def test_complete_delivery_uses_pinned_archives_for_install_and_same_version_repair(self):
+        configuration = self.offline_delivery()
+        with mock.patch("leap_desktop.release_catalog.fetch_catalog", side_effect=AssertionError("network")):
+            result = m.install_component(self.home, configuration=configuration)
+            self.assertEqual(result["status"], "ready", result)
+            self.damage_active()
+            result = m.repair_component(self.home, configuration=configuration)
+            self.assertEqual(result["status"], "ready", result)
+        with mock.patch("leap_desktop.release_catalog.fetch_catalog",
+                        side_effect=m.ComponentError("signed online update")) as fetch:
+            result = m.update_component(self.home, configuration=configuration)
+            self.assertEqual(result["message"], "signed online update")
+            fetch.assert_called_once()
+
+    def test_offline_catalog_and_archive_changes_fail_closed(self):
+        configuration = self.offline_delivery()
+        catalog = self.bundle / "catalog.json"
+        original = catalog.read_bytes()
+        with mock.patch("leap_desktop.release_catalog.fetch_catalog", side_effect=AssertionError("network")):
+            catalog.write_bytes(original + b" ")
+            result = m.install_component(self.home, configuration=configuration)
+            self.assertEqual(result["status"], "failed", result)
+            catalog.write_bytes(original)
+            archive = self.bundle / (m.COMPONENT_ID + ".tar.gz")
+            archive.write_bytes(b"x" + archive.read_bytes()[1:])
+            result = m.install_component(self.home, configuration=configuration)
+            self.assertEqual(result["status"], "failed", result)
+            self.assertFalse(m.component_status(self.home)["installed"])
+
     def test_status_without_install_does_not_create_files(self):
         self.assertEqual(m.component_status(self.home)["status"], "not_installed")
         self.assertFalse(self.home.exists())

@@ -648,7 +648,7 @@ class _OfflineSources(dict):
         self.science_versions = {}
 
 
-def _package_sources(source_path):
+def _package_sources(source_path, *, expected_sha256=None):
     if source_path is None or not str(source_path):
         raise ComponentError("请选择完整的离线组件安装目录。")
     if urlsplit(str(source_path)).scheme in ("http", "https"):
@@ -657,10 +657,15 @@ def _package_sources(source_path):
     if source.is_symlink():
         raise ComponentError("组件安装源不得为符号链接。")
     catalog = source / "catalog.json"
+    if expected_sha256 is not None and (not source.is_dir() or not catalog.is_file()):
+        raise ComponentError("请选择完整的离线组件安装目录。")
     if source.is_dir() and catalog.exists():
         if catalog.is_symlink():
             raise ComponentError("安装源目录不得使用符号链接清单。")
-        data = json.loads(catalog.read_text(encoding="utf-8"))
+        raw = catalog.read_bytes()
+        if expected_sha256 is not None and hashlib.sha256(raw).hexdigest() != expected_sha256:
+            raise ComponentError("离线安装目录清单无效。")
+        data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict) or data.get("schema_version") != 1 or not isinstance(data.get("packages"), dict):
             raise ComponentError("离线安装目录清单无效。")
         result = _OfflineSources()
@@ -671,6 +676,8 @@ def _package_sources(source_path):
             target = source / _relative_path(item.get("path"))
             if target.is_symlink() or not target.resolve().is_relative_to(source.resolve()):
                 raise ComponentError("离线安装包路径越出安装源目录。")
+            if expected_sha256 is not None and not target.is_file():
+                raise ComponentError("请选择完整的离线组件安装目录。")
             result[component_id] = (target, item)
             if component_id == SCIENCE_ID and item.get("version"):
                 result.science_versions[item["version"]] = (target, item)
@@ -1168,6 +1175,13 @@ def _maintain(app_home, seed_path, *, operation, progress, module_id, cancel=Non
                 if status["status"] == "ready":
                     return dict(status, status="intact", integrity_check="sha256",
                                 message="完整校验通过，组件无需修复。", verified_components=list(checks))
+            # Only complete deliveries have a trusted catalog pin. Never let a
+            # sibling directory replace an online update or repair a newer version.
+            expected_digest = None
+            if (seed_path is None and not updating and configuration is not None
+                    and configuration.offline_catalog is not None
+                    and (not repair or record.get("component_version") == module["version"])):
+                seed_path, expected_digest = configuration.offline_catalog
             report(0.12, "正在获取并验证组件发布目录…" if seed_path is None else "正在读取离线安装目录…")
             catalog = None
             if seed_path is None:
@@ -1176,7 +1190,7 @@ def _maintain(app_home, seed_path, *, operation, progress, module_id, cancel=Non
                 sources = {module_id: catalog.select(module_id, wanted)}
                 original_source = catalog.configuration.catalog_url
             else:
-                sources = _package_sources(seed_path)
+                sources = _package_sources(seed_path, expected_sha256=expected_digest)
                 original_source = str(seed_path)
             if module_id not in sources:
                 raise ComponentError("安装源中没有所选模块。")

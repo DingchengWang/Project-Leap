@@ -39,6 +39,8 @@ app = BUNDLE(collection, name=name + ".app", icon=str(root / "tools/build/Projec
              bundle_identifier=application["bundle_identifier"], version=os.environ["LEAP_BUILD_VERSION"],
              info_plist={"CFBundleDisplayName":os.environ["LEAP_BUILD_DISPLAY_NAME"], "CFBundleShortVersionString":os.environ["LEAP_BUILD_VERSION"],
                          "CFBundleVersion":os.environ["LEAP_BUILD_NUMBER"],
+                         **({"ProjectLeapOfflineCatalogSHA256": os.environ["LEAP_OFFLINE_CATALOG_SHA256"]}
+                            if os.environ.get("LEAP_OFFLINE_CATALOG_SHA256") else {}),
                          "NSHighResolutionCapable":True, "LSMinimumSystemVersion":application["minimum_macos"],
                          **sparkle_configuration(settings),
                          "NSHumanReadableCopyright":"Copyright 2026 Dingcheng Wang. Apache License 2.0."})

@@ -11,6 +11,7 @@ import binascii
 import ctypes
 from dataclasses import dataclass
 import json
+import plistlib
 from pathlib import Path
 import re
 import ssl
@@ -31,6 +32,7 @@ class ReleaseConfiguration:
     catalog_url: str = ""
     public_key: str = ""
     native_library: Path | None = None
+    offline_catalog: tuple[Path, str] | None = None
 
     def require_configured(self):
         if not self.catalog_url or not self.public_key:
@@ -39,13 +41,20 @@ class ReleaseConfiguration:
         _base64(self.public_key, 32, "发布公钥")
 
 
-def load_configuration(resources, native_library):
+def load_configuration(resources, native_library, *, bundle=None):
     path = Path(resources) / "app/leap_desktop/release-config.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise CatalogError("内置发布配置无效。")
     # A shipped JSON file cannot opt into HTTP or substitute native code.
-    return ReleaseConfiguration(data.get("catalog_url", ""), data.get("public_key", ""), Path(native_library))
+    offline = None
+    if bundle is not None:
+        pin = plistlib.loads((bundle / "Contents/Info.plist").read_bytes()).get("ProjectLeapOfflineCatalogSHA256")
+        if pin is not None:
+            if not isinstance(pin, str) or not re.fullmatch(r"[0-9a-f]{64}", pin):
+                raise CatalogError("内置发布配置无效。")
+            offline = (bundle.parent / "Project Leap Packages", pin)
+    return ReleaseConfiguration(data.get("catalog_url", ""), data.get("public_key", ""), Path(native_library), offline)
 
 
 def validate_url(value):
