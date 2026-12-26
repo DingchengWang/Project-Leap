@@ -1,5 +1,23 @@
 # Project Leap release history / 主程序版本记录
 
+## v1.0.2
+
+- After a successful fluorescence analysis, the workspace clears its inputs once the results and final run details are saved. Completed results remain in **Jobs & Results**.
+- When you expand a previous job in **Jobs & Results**, it stays open as another task reports progress, finishes, or saves a confirmed count.
+- The dots in the analysis progress bar now stay in sync throughout long runs. **Review in Fiji** becomes available when the reviewer is ready.
+- Project Leap checks its managed Fiji before fluorescence analysis and directs users to **Check and Repair** if verification fails.
+
+Use the separately released [fluorescence module v1.1.3](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/releases/tag/v1.1.3) for the updated Fiji launch behavior. Cell Counting remains at v1.0.1.
+
+### 中文说明
+
+- 荧光分析成功后，结果和最终运行记录保存完毕，工作台会清空输入。已完成的结果仍可在“**任务与结果**”中查看。
+- 后台任务更新进度、运行结束或确认计数时，你正在查看的其他历史记录及其运行细节会保持展开。
+- 长时间分析时，进度条上的圆点也能保持同步。审核器就绪后，“**前往 Fiji 审核**”才可用。
+- 开始荧光分析前，Project Leap 会检查其管理的 Fiji；校验失败时，引导用户使用“**检查并修复**”。
+
+Fiji 启动方式的更新随[荧光模块 v1.1.3](https://github.com/DingchengWang/Project-Leap-2D-Integrated-IHC-fluorescence-analysis/releases/tag/v1.1.3)单独发布。细胞计数模块仍为 v1.0.1。
+
 ## v1.0.1
 
 - Spanish is now available under **Settings → Language & appearance**.

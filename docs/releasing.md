@@ -2,7 +2,7 @@
 
 发布从已验证的主程序 DMG、组件归档和对应构建报告开始。发布工具为这些文件生成更新索引与签名；随后将归档上传到 GitHub Releases，把更新文件部署到网站，并核验实际下载。
 
-本版主程序为 **Project Leap v1.0.1**，对应荧光模块 **v1.1.2** 和细胞计数模块 **v1.0.1**。GitHub Release 提供主程序 DMG，两个分析模块分别在各自仓库发布。发布 GitHub Release 后，需单独生成并部署供软件安装和更新使用的签名文件。
+本版主程序为 **Project Leap v1.0.2（Build 8）**，对应荧光模块 **v1.1.3** 和细胞计数模块 **v1.0.1**。GitHub Release 提供主程序 DMG，两个分析模块分别在各自仓库发布。发布 GitHub Release 后，需单独生成并部署供软件安装和更新使用的签名文件。
 
 ## 1. 核对发行配置与输入
 
@@ -13,7 +13,7 @@
 | 主程序更新列表 | `https://dingchengwang.github.io/Project-Leap/updates/appcast.xml` |
 | 更新列表的发布器签名 | `https://dingchengwang.github.io/Project-Leap/updates/appcast.xml.sig` |
 | 组件目录 | `https://dingchengwang.github.io/Project-Leap/updates/components.json` |
-| 当前主程序 DMG | `https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg` |
+| 当前主程序 DMG | `https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg` |
 
 主程序使用 Sparkle 更新，分析模块及其依赖使用签名组件目录。客户端的 [`app/leap_desktop/release-config.json`](../app/leap_desktop/release-config.json) 必须与发布设置中的组件目录地址、公钥一致。构建器将 `application.feed_url` 和 `application.public_key` 写入应用的 `SUFeedURL` 与 `SUPublicEDKey`。修改配置后，请重新构建应用，并保留已发布的 DMG。
 
@@ -57,7 +57,7 @@ published-previous/
 
 ```sh
 LEAP_SETTINGS=tools/build/release-settings.json
-LEAP_RELEASE=../release-1.0.1/build-7-public
+LEAP_RELEASE=../release-1.0.2/build-8-public
 LEAP_PACKAGES=../verified-public-packages
 LEAP_PREVIOUS=../published-previous
 LEAP_PUBLISH="$LEAP_RELEASE/publish-candidate"

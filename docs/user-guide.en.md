@@ -2,11 +2,11 @@
 
 [中文](user-guide.zh.md) · [Project home](../README.md) · [About](about.en.md)
 
-**Project Leap v1.0.1** runs on Apple Silicon Macs with macOS 27 or later. You need an internet connection to download the application, install modules, and obtain updates. Analysis runs locally.
+**Project Leap v1.0.2** runs on Apple Silicon Macs with macOS 27 or later. You need an internet connection to download the application, install modules, and obtain updates. Analysis runs locally.
 
 ## 1. Install or upgrade the main application
 
-1. On the [v1.0.1 release page](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1), download `Project-Leap-1.0.1-macOS-arm64.dmg`.
+1. On the [v1.0.2 release page](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.2), download `Project-Leap-1.0.2-macOS-arm64.dmg`.
 2. If you already use Project Leap, finish active analyses and reviews, then quit the app. Leave its data and settings folders in place.
 3. Open the DMG and drag **Project Leap.app** to **Applications**. If you are upgrading, replace the previous copy of the app.
 4. When copying finishes, eject the DMG and launch Project Leap from Applications.
@@ -56,13 +56,15 @@ During analysis, **Run details** shows progress and messages. You can switch to 
 
 Before starting **fluorescence analysis**, use **Remove** or **Change image** in the upper-right corner of **Image import**. **Current Display Preview** identifies the channel and Z plane shown. In Fiji, choose **Measure Now** for direct measurement or **Review ROIs** to inspect and edit regions first. New results include `Astrocyte Fluorescence Intensity Report.txt`. Earlier jobs may retain `IHC_2D_Analysis_Report.txt`.
 
+After the results and final run details are saved, the fluorescence workspace returns to an empty input state. Find the completed analysis in **Jobs & Results**.
+
 In **Cell Counting**, click a swatch under **Display channels and colors** to open the macOS Colors panel. Choose a color or enter a hex code under **Color Sliders → RGB Sliders**. Click **Reset** on the channel row to restore its default. The colors you choose appear in the review image and saved overlay.
 
 The counting editor saves edits as a draft. Click **Confirm & save Astrocyte count** to save a numbered overlay, CSV table, and session record. After a successful save, the editor closes. Reopen the count and confirm again to save another revision.
 
 ## 4. View and manage saved analyses
 
-Open **Jobs & Results**. Jobs are grouped by module. Click a record to expand **Job details** and view its status, result previews, and output files.
+Open **Jobs & Results**. Jobs are grouped by module. Click a record to expand **Job details** and view its status, result previews, and output files. The selected job and its expanded run details stay open while another task reports progress or finishes.
 
 - Click a preview or filename to open the corresponding file. For a completed job, **Open results folder** opens its output directory.
 - Expand **Run details** to view saved records of the software, inputs, parameters, review, and time taken. The available details depend on what was recorded for that job.
@@ -122,6 +124,8 @@ When you start an app update from v1.0.1 or later, a three-second countdown appe
 ### Check and repair a module
 
 In **Modules & Maintenance**, click **Check and Repair** for an installed module. Progress appears only on that module’s card, even when it checks shared components. The application checks the component contents and repairs missing or damaged components using the same version that is currently installed. If full verification passes, it reports that no repair is needed. Use **Check for Updates** to upgrade to an available newer version.
+
+Project Leap checks its bundled copy of Fiji before fluorescence analysis. If the check fails, use **Check and Repair** on the fluorescence module. Update this copy of Fiji through Project Leap.
 
 ### Remove modules or uninstall the application
 

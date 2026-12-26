@@ -2,17 +2,17 @@
 
 [中文](README_中文.md) · [Website](https://dingchengwang.github.io/Project-Leap/en/)
 
-**Project Leap v1.0.1** is a Mac application for analyzing astrocytes in multichannel immunohistochemistry (IHC) fluorescence images. It combines open-source segmentation models with an original method for delineating regions of interest (ROIs). The two analysis modules measure fluorescence in different parts of a cell and locate and count cells across Z planes. All scientific computations run locally.
+**Project Leap v1.0.2** is a Mac application for analyzing astrocytes in multichannel immunohistochemistry (IHC) fluorescence images. It combines open-source segmentation models with an original method for delineating regions of interest (ROIs). The two analysis modules measure fluorescence in different parts of a cell and locate and count cells across Z planes. All scientific computations run locally.
 
 ## Install or update
 
-[Download Project Leap v1.0.1 for Mac](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg) · [Release notes](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1) · [User guide](docs/user-guide.en.md)
+[Download Project Leap v1.0.2 for Mac](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg) · [Release notes](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.2) · [User guide](docs/user-guide.en.md)
 
 Use an **Apple Silicon Mac running macOS 27 or later**. Open the DMG and drag **Project Leap.app** to **Applications**. If you already use Project Leap, finish any analysis or review and quit the app before replacing it. Keep your application data folder in place.
 
 The DMG contains the main application. In **Modules & Maintenance**, install the modules you need. Project Leap downloads the shared analysis environment and model, plus Fiji for fluorescence analysis. To check for updates, go to **Settings → Software updates → Check for Updates**.
 
-You can switch between **English**, **Español**, and **中文** in **Settings → Language & appearance**. See the [changelog](CHANGELOG.md) for the new image controls, session storage options, and update behavior. The [earlier standalone fluorescence package](https://dingchengwang.github.io/Project-Leap/en/downloads/#legacy) remains available separately.
+You can switch between **English**, **Español**, and **中文** in **Settings → Language & appearance**. See the [changelog](CHANGELOG.md) for changes in this version. The [earlier standalone fluorescence package](https://dingchengwang.github.io/Project-Leap/en/downloads/#legacy) remains available separately.
 
 ## Choose an analysis module
 

@@ -2,17 +2,17 @@
 
 [English](README.md) · [项目网站](https://dingchengwang.github.io/Project-Leap/zh/)
 
-**Project Leap v1.0.1** 是一款用于分析多通道免疫组化（IHC）荧光图像中星形胶质细胞的 Mac 软件。它结合开源分割模型和原创的细胞框选方法，勾画感兴趣区域（ROI）。两个分析模块分别用于测量细胞不同区域的荧光强度，以及在不同 Z 层定位细胞并计数。所有科学计算均在本机完成。
+**Project Leap v1.0.2** 是一款用于分析多通道免疫组化（IHC）荧光图像中星形胶质细胞的 Mac 软件。它结合开源分割模型和原创的细胞框选方法，勾画感兴趣区域（ROI）。两个分析模块分别用于测量细胞不同区域的荧光强度，以及在不同 Z 层定位细胞并计数。所有科学计算均在本机完成。
 
 ## 安装与更新
 
-[下载 Project Leap v1.0.1 Mac 版](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.1/Project-Leap-1.0.1-macOS-arm64.dmg) · [发布说明](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.1) · [使用指南](docs/user-guide.zh.md)
+[下载 Project Leap v1.0.2 Mac 版](https://github.com/DingchengWang/Project-Leap/releases/download/v1.0.2/Project-Leap-1.0.2-macOS-arm64.dmg) · [发布说明](https://github.com/DingchengWang/Project-Leap/releases/tag/v1.0.2) · [使用指南](docs/user-guide.zh.md)
 
 请使用配备 Apple 芯片、运行 **macOS 27 或更高版本**的 Mac。打开 DMG，将 **Project Leap.app** 拖入“**应用程序**”。如果已安装旧版，请先完成当前分析或审核，退出软件后再替换应用，保留原有软件数据目录。
 
 DMG 仅包含主程序。在“**功能与维护**”中选择需要的分析模块，软件会一并下载共享分析环境和模型。安装荧光模块时还会下载 Fiji。进入“**设置 → 软件更新 → 检查更新**”可检查主程序和已安装模块的更新。
 
-在“**设置 → 语言与外观**”中可选择 **English**、**Español** 或**中文**。新版的图像操作、会话存储与更新方式见[版本记录](CHANGELOG.md)。此前的[独立荧光分析脚本包](https://dingchengwang.github.io/Project-Leap/zh/downloads/#legacy)仍可单独下载。
+在“**设置 → 语言与外观**”中可选择 **English**、**Español** 或**中文**。本版变化见[版本记录](CHANGELOG.md)。此前的[独立荧光分析脚本包](https://dingchengwang.github.io/Project-Leap/zh/downloads/#legacy)仍可单独下载。
 
 ## 选择分析模块
 
